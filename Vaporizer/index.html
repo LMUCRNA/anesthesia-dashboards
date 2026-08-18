@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Virtual Anesthesia Machine — FA/FI Uptake Simulator</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💉</text></svg>">
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <h1>Virtual Anesthesia Machine <span class="subtitle">FA/FI Uptake &amp; Equilibration Simulator</span></h1>
+    <p class="tagline">Sevoflurane vs. Isoflurane — fresh gas flow, vaporizer setting, and blood:gas solubility, modeled with a perfusion-limited multi-compartment uptake equation.</p>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ================= CONTROLS ================= -->
+  <section class="panel controls-panel" aria-label="Machine controls">
+    <h2>Machine Controls</h2>
+
+    <div class="control-group">
+      <label for="fgf">
+        Fresh Gas Flow
+        <span class="value-badge" id="fgf-value">3.0 L/min</span>
+      </label>
+      <input type="range" id="fgf" min="0.2" max="10" step="0.1" value="3.0" />
+      <div class="range-caps"><span>0.2 (minimal flow)</span><span>10 (high flow)</span></div>
+      <p class="hint" id="fgf-hint"></p>
+    </div>
+
+    <div class="control-group agent-control sevo">
+      <label for="sevo-dial">
+        <span class="dot sevo-dot"></span> Sevoflurane Vaporizer
+        <span class="value-badge" id="sevo-dial-value">1.8 %</span>
+      </label>
+      <input type="range" id="sevo-dial" min="0" max="8" step="0.1" value="1.8" />
+      <div class="range-caps"><span>0%</span><span>8% (max dial)</span></div>
+    </div>
+
+    <div class="control-group agent-control iso">
+      <label for="iso-dial">
+        <span class="dot iso-dot"></span> Isoflurane Vaporizer
+        <span class="value-badge" id="iso-dial-value">1.15 %</span>
+      </label>
+      <input type="range" id="iso-dial" min="0" max="5" step="0.05" value="1.15" />
+      <div class="range-caps"><span>0%</span><span>5% (max dial)</span></div>
+    </div>
+
+    <details class="advanced">
+      <summary>Advanced physiology</summary>
+      <div class="control-group">
+        <label for="va">Alveolar minute ventilation <span class="value-badge" id="va-value">4.0 L/min</span></label>
+        <input type="range" id="va" min="2" max="10" step="0.1" value="4.0" />
+      </div>
+      <div class="control-group">
+        <label for="co">Cardiac output <span class="value-badge" id="co-value">5.0 L/min</span></label>
+        <input type="range" id="co" min="2" max="10" step="0.1" value="5.0" />
+      </div>
+      <div class="control-group">
+        <label for="window">Plot time window</label>
+        <select id="window">
+          <option value="10">10 minutes</option>
+          <option value="20" selected>20 minutes</option>
+          <option value="60">60 minutes</option>
+        </select>
+      </div>
+    </details>
+
+    <div class="control-buttons">
+      <button id="play-btn" class="btn primary">▶ Play case</button>
+      <button id="reset-btn" class="btn">Reset defaults</button>
+    </div>
+
+    <div class="control-group scrubber-group">
+      <label for="scrubber">Elapsed time <span class="value-badge" id="scrubber-value">0.0 min</span></label>
+      <input type="range" id="scrubber" min="0" max="20" step="0.05" value="0" />
+    </div>
+  </section>
+
+  <!-- ================= MAIN COLUMN: SCHEMATIC + CHARTS ================= -->
+  <div class="main-col">
+
+    <!-- MACHINE SCHEMATIC -->
+    <section class="panel schematic-panel" aria-label="Anesthesia machine schematic">
+      <h2>Circle System</h2>
+      <div id="schematic-holder"></div>
+      <div class="readout-grid">
+        <div class="readout">
+          <span class="readout-label"><span class="dot sevo-dot"></span>Sevoflurane</span>
+          <span class="readout-value" id="sevo-fi-read">FI 0.00%</span>
+          <span class="readout-value" id="sevo-fa-read">FA 0.00%</span>
+          <span class="readout-value" id="sevo-ratio-read">FA/FI 0.00</span>
+          <span class="readout-value" id="sevo-mac-read">0.00 MAC</span>
+        </div>
+        <div class="readout">
+          <span class="readout-label"><span class="dot iso-dot"></span>Isoflurane</span>
+          <span class="readout-value" id="iso-fi-read">FI 0.00%</span>
+          <span class="readout-value" id="iso-fa-read">FA 0.00%</span>
+          <span class="readout-value" id="iso-ratio-read">FA/FI 0.00</span>
+          <span class="readout-value" id="iso-mac-read">0.00 MAC</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHARTS -->
+    <section class="panel chart-panel" aria-label="Alveolar to inspired ratio chart">
+      <h2>FA/FI vs. Time <span class="chart-note">(equilibration curve — shape depends on flow &amp; solubility, not on dial %)</span></h2>
+      <canvas id="ratio-chart" width="900" height="360"></canvas>
+      <div class="stat-cards" id="ratio-stats"></div>
+    </section>
+
+    <section class="panel chart-panel" aria-label="Absolute concentration chart">
+      <h2>Inspired (FI) &amp; Alveolar (FA) Concentration vs. Time <span class="chart-note">(absolute vol% — scales with vaporizer dial)</span></h2>
+      <canvas id="abs-chart" width="900" height="360"></canvas>
+    </section>
+
+  </div>
+
+  <!-- ================= ASSUMPTIONS ================= -->
+  <section class="panel assumptions-panel" aria-label="Model assumptions">
+    <h2>Model &amp; Teaching Notes</h2>
+    <details open>
+      <summary>What this simulates</summary>
+      <p>A perfusion-limited, four-compartment mass-balance model: alveolar space + three tissue groups
+      (vessel-rich group, muscle, fat), coupled through blood flow using tissue:blood and blood:gas partition
+      coefficients. The circle-system inspired concentration (FI) is derived from fresh gas flow (FGF) vs.
+      alveolar ventilation (VA): when FGF ≥ VA, FI equals the dialed concentration; when FGF &lt; VA, exhaled
+      gas is rebreathed and dilutes/delays FI toward FA — the classic reason low-flow anesthesia slows onset.</p>
+    </details>
+    <details>
+      <summary>Partition coefficients &amp; physiology used (typical adult, literature values)</summary>
+      <table class="assumptions-table">
+        <thead><tr><th></th><th>λ blood:gas</th><th>λ brain/VRG:blood</th><th>λ muscle:blood</th><th>λ fat:blood</th><th>MAC (age ~40)</th></tr></thead>
+        <tbody>
+          <tr><td>Sevoflurane</td><td>0.65</td><td>1.7</td><td>3.1</td><td>48</td><td>1.8%</td></tr>
+          <tr><td>Isoflurane</td><td>1.4</td><td>1.6</td><td>2.9</td><td>45</td><td>1.15%</td></tr>
+        </tbody>
+      </table>
+      <p>Fixed physiology: FRC 3.0 L · cardiac output distributed 70% VRG (6 L) / 24% muscle (33 L) / 6% fat (14 L),
+      scaled proportionally if you change cardiac output above.</p>
+    </details>
+    <details>
+      <summary>Simplifications (do not use for clinical dosing)</summary>
+      <ul>
+        <li>No ventilation/perfusion mismatch, shunt, or diffusion limitation — blood leaving the alveolus is assumed to equilibrate fully with FA.</li>
+        <li>No second-gas effect or concentration effect (these are non-linear, N₂O-related phenomena not modeled here).</li>
+        <li>Cardiac output and ventilation are held constant over the case rather than responding to anesthetic depth.</li>
+        <li>Sevoflurane and Isoflurane are simulated in parallel as independent hypothetical scenarios under the same FGF/VA — a real machine runs one volatile agent at a time.</li>
+        <li>Because the underlying equations are linear, the FA/FI <em>ratio</em> curve is mathematically independent of the dial percentage — only FGF, VA, cardiac output, and solubility change its shape. The dial changes the absolute FA/FI chart below it.</li>
+      </ul>
+    </details>
+  </section>
+
+</main>
+
+<footer class="app-footer">
+  <p>Built for anesthesia education — a simplified teaching model, not a clinical or dosing tool.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
