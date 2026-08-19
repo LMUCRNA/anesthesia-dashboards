@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Induction Dosing Simulator</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖥️</text></svg>">
+<style>
+  :root{
+    --bg:#0a0e12;
+    --screen:#10161c;
+    --screen-2:#0d1319;
+    --raised:#161e26;
+    --ink:#e8f1ec;
+    --muted:#8fa39c;
+    --faint:#5c6d68;
+    --line:#223028;
+    --line-soft:#1a2420;
+
+    --ok:#35d07f;
+    --ok-bg:#122b1f;
+    --warn:#e8c34a;
+    --warn-bg:#332a10;
+    --danger:#ef5b6b;
+    --danger-bg:#33161a;
+    --info:#4fb8e6;
+    --info-bg:#0f2733;
+
+    --hr:#35d07f;
+    --bp:#ef5b6b;
+    --spo2:#4fb8e6;
+    --rr:#e8c34a;
+
+    --hyp:#b394f5;
+    --dis:#ef7fb0;
+    --benzo:#8a97f0;
+    --opioid:#f0a355;
+    --la:#4fc4b0;
+    --nmba:#9fb0c4;
+
+    --shadow:0 1px 2px rgba(0,0,0,0.4), 0 10px 28px rgba(0,0,0,0.45);
+    --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  }
+
+  *{ box-sizing:border-box; }
+  html{ color-scheme:dark; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font-body); line-height:1.5;
+  }
+  ::selection{ background:var(--hyp); color:#140c22; }
+  h1,h2,h3{ font-family:var(--font-display); }
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:20;
+    background:var(--screen); border-bottom:1px solid var(--line);
+    padding:0.7rem 1.25rem;
+    display:flex; align-items:center; gap:1rem; flex-wrap:wrap;
+  }
+  .topbar .brand{ display:flex; flex-direction:column; gap:0.1rem; margin-right:0.5rem; }
+  .topbar .eyebrow{ font-size:0.64rem; letter-spacing:0.11em; text-transform:uppercase; color:var(--muted); font-weight:700; }
+  .topbar h1{ font-size:1.05rem; font-weight:700; margin:0; letter-spacing:0.01em; }
+  .patient-chips{ display:flex; gap:0.4rem; flex-wrap:wrap; flex:1; }
+  .pchip{
+    font-family:var(--font-mono); font-size:0.72rem; padding:0.28rem 0.55rem; border-radius:6px;
+    background:var(--screen-2); border:1px solid var(--line); color:var(--muted);
+  }
+  .pchip b{ color:var(--ink); }
+  .pchip.flag{ color:var(--warn); border-color:transparent; background:var(--warn-bg); }
+  .topbar .clock{
+    font-family:var(--font-mono); font-size:1.1rem; font-weight:600; color:var(--ok);
+    padding:0.3rem 0.7rem; border:1px solid var(--line); border-radius:6px; background:var(--screen-2);
+    min-width:5.2rem; text-align:center;
+  }
+  .topbar-actions{ display:flex; gap:0.5rem; }
+  .btn{
+    font-family:var(--font-body); font-size:0.78rem; font-weight:600; cursor:pointer;
+    padding:0.45rem 0.8rem; border-radius:7px; border:1px solid var(--line); background:var(--raised); color:var(--ink);
+  }
+  .btn:hover{ border-color:var(--muted); }
+  .btn:focus-visible, select:focus-visible, input:focus-visible, button:focus-visible{ outline:2px solid var(--info); outline-offset:2px; }
+  .btn.primary{ background:var(--hyp); border-color:transparent; color:#140c22; }
+  .btn.ghost{ background:transparent; }
+  .btn.small{ padding:0.32rem 0.6rem; font-size:0.72rem; }
+
+  /* ---------- layout ---------- */
+  main.layout{
+    max-width:1400px; margin:0 auto; padding:1.25rem 1.25rem 1rem;
+    display:grid; grid-template-columns:21rem 1fr; gap:1.1rem; align-items:start;
+  }
+  @media (max-width:1020px){ main.layout{ grid-template-columns:1fr; } }
+  .full-width{ max-width:1400px; margin:0 auto; padding:0 1.25rem 2rem; }
+
+  .panel{
+    background:var(--screen); border:1px solid var(--line); border-radius:12px;
+    box-shadow:var(--shadow); padding:1.05rem 1.1rem 1.15rem;
+  }
+  .panel + .panel{ margin-top:1.1rem; }
+  .panel h2{
+    font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted);
+    margin:0 0 0.85rem; display:flex; align-items:center; justify-content:space-between; gap:0.5rem;
+  }
+
+  label{ display:block; font-size:0.74rem; font-weight:600; color:var(--muted); margin-bottom:0.3rem; }
+  input[type="number"], select{
+    width:100%; font-family:var(--font-mono); font-size:0.88rem; padding:0.45rem 0.55rem;
+    border-radius:7px; border:1px solid var(--line); background:var(--screen-2); color:var(--ink);
+  }
+  select{ font-family:var(--font-body); }
+
+  .field-row{ display:grid; grid-template-columns:1fr 1fr; gap:0.6rem; margin-bottom:0.7rem; }
+  .field{ margin-bottom:0.7rem; }
+
+  .preset-row{ display:grid; grid-template-columns:1fr 1fr; gap:0.45rem; margin-bottom:0.9rem; }
+  .preset-btn{
+    font-size:0.72rem; font-weight:600; padding:0.5rem 0.4rem; border-radius:8px;
+    border:1px solid var(--line); background:var(--screen-2); color:var(--ink); cursor:pointer; text-align:center;
+  }
+  .preset-btn:hover{ border-color:var(--hyp); }
+
+  .toggle-row{ display:flex; gap:0.5rem; margin-bottom:0.7rem; flex-wrap:wrap; }
+  .toggle-chip{
+    font-size:0.76rem; font-weight:600; padding:0.4rem 0.7rem; border-radius:999px;
+    border:1px solid var(--line); background:var(--screen-2); color:var(--muted); cursor:pointer;
+  }
+  .toggle-chip.on{ background:var(--warn-bg); color:var(--warn); border-color:transparent; }
+
+  .seg{ display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:0.7rem; }
+  .seg button{ flex:1; border:none; background:var(--screen-2); color:var(--muted); font-size:0.74rem; font-weight:600; padding:0.5rem 0.3rem; cursor:pointer; }
+  .seg button.active{ background:var(--hyp); color:#140c22; }
+
+  .computed-card{
+    background:var(--screen-2); border:1px solid var(--line); border-radius:9px; padding:0.75rem 0.85rem;
+    font-size:0.78rem; color:var(--muted); margin-top:0.4rem;
+  }
+  .computed-card .row{ display:flex; justify-content:space-between; padding:0.15rem 0; }
+  .computed-card .row b{ color:var(--ink); font-family:var(--font-mono); }
+  .computed-card .bmi-tag{ font-weight:700; }
+  .computed-card .bmi-tag.high{ color:var(--warn); }
+
+  /* ---------- vitals ---------- */
+  .vitals-panel{ }
+  .status-banner{
+    display:flex; align-items:center; gap:0.6rem; padding:0.6rem 0.9rem; border-radius:8px;
+    background:var(--screen-2); border:1px solid var(--line); margin-bottom:0.9rem; font-size:0.84rem; font-weight:600;
+  }
+  .status-banner .sdot{ width:9px; height:9px; border-radius:50%; background:var(--muted); flex:0 0 auto; }
+  .status-banner.awake .sdot{ background:var(--ok); }
+  .status-banner.sedated .sdot{ background:var(--info); }
+  .status-banner.anesthetized .sdot{ background:var(--hyp); }
+  .status-banner.paralyzed{ background:var(--danger-bg); border-color:transparent; }
+  .status-banner.paralyzed .sdot{ background:var(--danger); }
+  @media (prefers-reduced-motion: no-preference){
+    .status-banner.paralyzed .sdot{ animation:blip 1.1s ease-in-out infinite; }
+  }
+  @keyframes blip{ 0%,100%{ opacity:1; } 50%{ opacity:0.35; } }
+  .status-banner .reverse-btn{ margin-left:auto; }
+
+  .vitals-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:0.7rem; }
+  @media (max-width:640px){ .vitals-grid{ grid-template-columns:repeat(2,1fr); } }
+  .vtile{ background:var(--screen-2); border:1px solid var(--line); border-radius:9px; padding:0.7rem 0.75rem; }
+  .vtile .vk{ font-size:0.66rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin-bottom:0.15rem; }
+  .vtile .vv{ font-family:var(--font-mono); font-size:1.55rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .vtile .vu{ font-size:0.68rem; color:var(--faint); }
+  .vtile.hr .vv{ color:var(--hr); }
+  .vtile.bp .vv{ color:var(--bp); }
+  .vtile.spo2 .vv{ color:var(--spo2); }
+  .vtile.rr .vv{ color:var(--rr); }
+  .vtile.rr.apnea .vv{ color:var(--danger); }
+
+  /* ---------- drug cart ---------- */
+  .cart-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(255px, 1fr)); gap:0.8rem; }
+  .drug-card{
+    background:var(--screen); border:1px solid var(--line); border-radius:11px; padding:0.85rem 0.9rem 0.9rem;
+    display:flex; flex-direction:column; gap:0.5rem;
+  }
+  .drug-card.disabled{ opacity:0.5; }
+  .dc-head{ display:flex; align-items:baseline; justify-content:space-between; gap:0.4rem; }
+  .dc-name{ font-size:0.95rem; font-weight:700; }
+  .dc-class{
+    font-size:0.62rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em;
+    padding:0.15rem 0.4rem; border-radius:5px; color:#0c0f14; white-space:nowrap;
+  }
+  .dc-meta{ font-size:0.72rem; color:var(--faint); font-family:var(--font-mono); }
+  .dc-range{ font-size:0.74rem; color:var(--muted); }
+  .dc-range b{ color:var(--ink); font-family:var(--font-mono); }
+  .dc-note{ font-size:0.72rem; color:var(--faint); font-style:italic; }
+
+  .dc-inputs{ display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; align-items:end; }
+  .dc-inputs .field{ margin-bottom:0; }
+  .dc-conc-select{ margin-bottom:0.4rem; }
+
+  .dc-feedback{
+    font-family:var(--font-mono); font-size:0.75rem; padding:0.4rem 0.55rem; border-radius:6px;
+    background:var(--screen-2); border:1px solid var(--line); color:var(--muted); min-height:1.6em;
+  }
+  .dc-feedback.ok{ background:var(--ok-bg); color:var(--ok); border-color:transparent; }
+  .dc-feedback.info{ background:var(--info-bg); color:var(--info); border-color:transparent; }
+  .dc-feedback.warn{ background:var(--warn-bg); color:var(--warn); border-color:transparent; }
+  .dc-feedback.danger{ background:var(--danger-bg); color:var(--danger); border-color:transparent; }
+
+  .dc-footer{ display:flex; align-items:center; justify-content:space-between; gap:0.5rem; }
+  .dc-total{ font-family:var(--font-mono); font-size:0.7rem; color:var(--faint); }
+  .dc-push{
+    font-size:0.78rem; font-weight:700; padding:0.42rem 0.9rem; border-radius:7px; border:none; cursor:pointer;
+  }
+  .dc-push:disabled{ cursor:not-allowed; opacity:0.5; }
+
+  /* ---------- log ---------- */
+  .log-wrap{ overflow-x:auto; }
+  table.log{ width:100%; border-collapse:collapse; font-size:0.82rem; min-width:640px; }
+  table.log th{
+    text-align:left; font-size:0.66rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted);
+    padding:0.4rem 0.6rem; border-bottom:1px solid var(--line);
+  }
+  table.log td{ padding:0.45rem 0.6rem; border-bottom:1px solid var(--line-soft); font-family:var(--font-mono); }
+  table.log tr:last-child td{ border-bottom:none; }
+  .log-badge{ font-family:var(--font-body); font-size:0.68rem; font-weight:700; padding:0.12rem 0.45rem; border-radius:999px; }
+  .log-badge.ok{ background:var(--ok-bg); color:var(--ok); }
+  .log-badge.info{ background:var(--info-bg); color:var(--info); }
+  .log-badge.warn{ background:var(--warn-bg); color:var(--warn); }
+  .log-badge.danger{ background:var(--danger-bg); color:var(--danger); }
+  .log-empty{ text-align:center; color:var(--faint); padding:1.4rem 1rem; font-size:0.85rem; }
+
+  footer{
+    max-width:1400px; margin:0 auto; padding:0 1.25rem 2.5rem; font-size:0.74rem; color:var(--faint);
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <span class="eyebrow">Nurse Anesthesia Simulation</span>
+    <h1>Induction Dosing Simulator</h1>
+  </div>
+  <div class="patient-chips" id="patient-chips"></div>
+  <div class="clock" id="clock">--:--</div>
+  <div class="topbar-actions">
+    <button class="btn" id="new-patient-btn">New Patient</button>
+    <button class="btn ghost" id="reset-case-btn">Reset Case</button>
+  </div>
+</div>
+
+<main class="layout">
+
+  <!-- ================= PATIENT & CASE SETUP ================= -->
+  <div class="controls-col">
+    <section class="panel" aria-label="Patient and case setup">
+      <h2>Patient &amp; Case Setup</h2>
+
+      <div class="preset-row" id="preset-row"></div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="in-age">Age (years)</label>
+          <input type="number" id="in-age" min="18" max="100" step="1" value="45" />
+        </div>
+        <div class="field">
+          <label for="in-sex">Sex</label>
+          <select id="in-sex">
+            <option value="M">Male</option>
+            <option value="F">Female</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="in-weight">Weight (kg)</label>
+          <input type="number" id="in-weight" min="35" max="200" step="1" value="72" />
+        </div>
+        <div class="field">
+          <label for="in-height">Height (cm)</label>
+          <input type="number" id="in-height" min="130" max="210" step="1" value="170" />
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <button type="button" class="toggle-chip" id="frail-toggle">Clinically frail</button>
+      </div>
+
+      <label>Case type</label>
+      <div class="seg" id="case-seg">
+        <button type="button" data-case="elective" class="active">Elective Induction</button>
+        <button type="button" data-case="rsi">RSI</button>
+        <button type="button" data-case="sedation">Procedural Sedation</button>
+      </div>
+
+      <div class="computed-card" id="computed-card"></div>
+    </section>
+  </div>
+
+  <!-- ================= VITALS + DRUG CART ================= -->
+  <div class="results-col">
+    <section class="panel vitals-panel" aria-label="Patient monitor">
+      <h2>Patient Monitor</h2>
+      <div class="status-banner awake" id="status-banner">
+        <span class="sdot"></span>
+        <span id="status-text">Awake / baseline</span>
+        <button type="button" class="btn small reverse-btn" id="reverse-btn" style="display:none;">Reverse / assist ventilation</button>
+      </div>
+      <div class="vitals-grid">
+        <div class="vtile hr"><div class="vk">HR</div><div class="vv" id="v-hr">--</div><div class="vu">bpm</div></div>
+        <div class="vtile bp"><div class="vk">NIBP</div><div class="vv" id="v-bp">--/--</div><div class="vu">mmHg</div></div>
+        <div class="vtile spo2"><div class="vk">SpO₂</div><div class="vv" id="v-spo2">--</div><div class="vu">%</div></div>
+        <div class="vtile rr" id="v-rr-tile"><div class="vk">RR</div><div class="vv" id="v-rr">--</div><div class="vu" id="v-rr-unit">br/min</div></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Drug cart">
+      <h2>Drug Cart <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--faint);">— enter a dose, then Push</span></h2>
+      <div class="cart-grid" id="cart-grid"></div>
+    </section>
+  </div>
+
+</main>
+
+<div class="full-width">
+  <section class="panel" aria-label="Case log">
+    <h2>Case Log</h2>
+    <div class="log-wrap">
+      <table class="log">
+        <thead>
+          <tr><th>Time</th><th>Drug</th><th>Dose</th><th>Volume</th><th>Dose / kg</th><th>Basis</th><th>Check</th></tr>
+        </thead>
+        <tbody id="log-body"></tbody>
+      </table>
+      <div class="log-empty" id="log-empty">No doses administered yet — push a drug to begin the case.</div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  Educational simulation for nurse anesthesia coursework. Dosing ranges reflect standard teaching values broadly consistent with references such as Nagelhout's <em>Nurse Anesthesia</em> and Miller's <em>Clinical Anesthesia</em>, simplified for a single-bolus training tool — they are not reproduced text from those works, and they are not a substitute for reading them, for institutional protocol, or for pharmacist/anesthesiologist guidance. Ideal body weight is estimated with the Devine formula for teaching purposes only. The vitals monitor is a simplified, qualitative dose-response model built to illustrate why dosing and sequencing matter — it is not a validated pharmacokinetic/pharmacodynamic simulation and does not model oxygenation, ventilation, or airway management. Never use this tool to guide an actual clinical dosing decision.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  // ============================================================
+  // DRUG DATA
+  // ============================================================
+  // contexts[x] = {lo, hi} mg(or mcg)/kg target range for that clinical context, or null if not used in that context.
+  // obesityBasis: "TBW" or "IBW" — which weight the dose is conventionally referenced to when BMI >= 30.
+  // ageFrailSensitive: whether age/frailty range-narrowing applies (hypnotics/opioids/benzos) — NMBAs/lidocaine excluded.
+  var DRUGS = [
+    {
+      id:"propofol", name:"Propofol", cls:"hyp", clsLabel:"IV Hypnotic", unit:"mg",
+      conc: 10, concLabel:"10 mg/mL",
+      contexts:{ elective:{lo:1.5,hi:2.5}, rsi:{lo:1.5,hi:2.5}, sedation:{lo:0.5,hi:1.5} },
+      obesityBasis:"IBW", ageFrailSensitive:true,
+      note:"Reduce substantially in the elderly, hypovolemic, or hemodynamically fragile. Dose-dependent hypotension and apnea. Injection pain is common."
+    },
+    {
+      id:"etomidate", name:"Etomidate", cls:"hyp", clsLabel:"IV Hypnotic", unit:"mg",
+      conc: 2, concLabel:"2 mg/mL",
+      contexts:{ elective:{lo:0.2,hi:0.3}, rsi:{lo:0.2,hi:0.3}, sedation:null },
+      obesityBasis:"IBW", ageFrailSensitive:true,
+      note:"Favored when hemodynamic stability is the priority (elderly, frail, shock). Adrenocortical suppression and myoclonus are known trade-offs. Not typically used for procedural sedation."
+    },
+    {
+      id:"ketamine", name:"Ketamine", cls:"dis", clsLabel:"Dissociative", unit:"mg",
+      concOptions:[{v:10,label:"10 mg/mL"},{v:50,label:"50 mg/mL"}], conc:10,
+      contexts:{ elective:{lo:1,hi:2}, rsi:{lo:1,hi:2}, sedation:{lo:0.2,hi:0.5} },
+      obesityBasis:"TBW", ageFrailSensitive:true,
+      note:"Sympathomimetic — maintains or raises HR/BP, making it a common choice for hypotensive or trauma RSI. Airway reflexes and ventilation are relatively preserved. Watch the 50 mg/mL concentration — it's a common source of tenfold dosing errors versus the 10 mg/mL vial."
+    },
+    {
+      id:"midazolam", name:"Midazolam (Versed)", cls:"benzo", clsLabel:"Benzodiazepine", unit:"mg",
+      conc: 1, concLabel:"1 mg/mL",
+      contexts:{ elective:{lo:0.1,hi:0.3}, rsi:{lo:0.1,hi:0.3}, sedation:{lo:0.01,hi:0.05} },
+      obesityBasis:"TBW", ageFrailSensitive:true,
+      note:"Markedly more potent in the elderly — reduce dose and titrate slowly. In true RSI, co-induction doses are often minimized or omitted to avoid delaying intubation. Respiratory depression is synergistic with opioids."
+    },
+    {
+      id:"fentanyl", name:"Fentanyl", cls:"opioid", clsLabel:"Opioid", unit:"mcg",
+      conc: 50, concLabel:"50 mcg/mL",
+      contexts:{ elective:{lo:1,hi:5}, rsi:{lo:1,hi:5}, sedation:{lo:0.5,hi:1} },
+      obesityBasis:"TBW", ageFrailSensitive:true,
+      note:"Blunts the sympathetic response to laryngoscopy. Reduce substantially in the elderly. Rapid high-dose administration can cause chest wall rigidity. Dosed in micrograms, not milligrams — check the decimal point."
+    },
+    {
+      id:"lidocaine", name:"Lidocaine (IV)", cls:"la", clsLabel:"IV Adjunct", unit:"mg",
+      concOptions:[{v:10,label:"1% (10 mg/mL)"},{v:20,label:"2% (20 mg/mL)"}], conc:10,
+      contexts:{ elective:{lo:1,hi:1.5}, rsi:{lo:1,hi:1.5}, sedation:null },
+      obesityBasis:"TBW", ageFrailSensitive:false,
+      note:"Given 1–2 minutes before laryngoscopy to attenuate the sympathetic/ICP response. Often omitted when RSI is time-critical. Not typically part of procedural sedation dosing."
+    },
+    {
+      id:"rocuronium", name:"Rocuronium", cls:"nmba", clsLabel:"Nondepolarizing NMBA", unit:"mg",
+      conc: 10, concLabel:"10 mg/mL",
+      contexts:{ elective:{lo:0.6,hi:0.8}, rsi:{lo:0.9,hi:1.2}, sedation:null },
+      obesityBasis:"IBW", ageFrailSensitive:false,
+      note:"Dose on ideal/adjusted body weight in obesity to avoid prolonged blockade. RSI dosing (0.9–1.2 mg/kg) is higher than the standard intubating dose to shorten onset. Never used for sedation.",
+      requiresHypnotic:true
+    },
+    {
+      id:"succinylcholine", name:"Succinylcholine", cls:"nmba", clsLabel:"Depolarizing NMBA", unit:"mg",
+      conc: 20, concLabel:"20 mg/mL",
+      contexts:{ elective:{lo:1,hi:1.5}, rsi:{lo:1,hi:1.5}, sedation:null },
+      obesityBasis:"TBW", ageFrailSensitive:false,
+      note:"Dosed on total body weight, unlike most other induction-era agents — underdosing risks inadequate RSI conditions. Contraindicated with hyperkalemia risk, known/suspected malignant hyperthermia susceptibility, myopathies, or major burns/denervation beyond ~24–48h. Never used for sedation.",
+      requiresHypnotic:true
+    }
+  ];
+
+  var HYPNOTIC_IDS = ["propofol","etomidate","ketamine"];
+
+  // effect profile: per-drug hemodynamic/respiratory nudge coefficients, scaled by (actual dose/kg) / (range midpoint)
+  // and clamped. Values are deltas at factor=1 (i.e., a "typical mid-range" dose). Duration in seconds (simulated).
+  var EFFECTS = {
+    propofol:   { hr:-8,  sbp:-20, dbp:-12, rr:-2,  spo2:0,   duration:240 },
+    etomidate:  { hr:-2,  sbp:-6,  dbp:-4,  rr:-1,  spo2:0,   duration:210 },
+    ketamine:   { hr:+10, sbp:+15, dbp:+8,  rr:0,   spo2:0,   duration:300 },
+    midazolam:  { hr:-2,  sbp:-6,  dbp:-3,  rr:-2,  spo2:0,   duration:360 },
+    fentanyl:   { hr:-6,  sbp:-8,  dbp:-4,  rr:-4,  spo2:0,   duration:420 },
+    lidocaine:  { hr:-3,  sbp:-5,  dbp:-2,  rr:0,   spo2:0,   duration:120 },
+    succinylcholine: { hr:-6, sbp:-2, dbp:-1, rr:0, spo2:0,   duration:45 }
+  };
+
+  // ============================================================
+  // STATE
+  // ============================================================
+  var patient = {};
+  var caseType = "elective";
+  var frail = false;
+  var caseStartTime = null;
+  var clockTimer = null;
+  var vitalsTimer = null;
+  var effects = []; // {start, duration, hr, sbp, dbp, rr, spo2}
+  var paralyzed = false;
+  var hypnoticGiven = false;
+  var cumulative = {}; // drugId -> {mg, mL}
+  var logRows = [];
+  var vBase = {};
+
+  function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+  function round1(v){ return Math.round(v*10)/10; }
+
+  // ============================================================
+  // PATIENT MODEL
+  // ============================================================
+  function bmi(p){ var m = p.height/100; return p.weight / (m*m); }
+  function bmiLabel(b){
+    if(b<18.5) return "Underweight";
+    if(b<25) return "Normal";
+    if(b<30) return "Overweight";
+    if(b<35) return "Obese class I";
+    if(b<40) return "Obese class II";
+    return "Obese class III";
+  }
+  function ibw(p){
+    var inches = p.height/2.54;
+    var over60 = Math.max(0, inches-60);
+    var base = p.sex==="M" ? 50 : 45.5;
+    return round1(base + 2.3*over60);
+  }
+  function isElderly(p){ return p.age>=65; }
+  function isObese(p){ return bmi(p)>=30; }
+
+  function dosingWeight(drug, p){
+    if(drug.obesityBasis==="IBW" && isObese(p)) return ibw(p);
+    return p.weight;
+  }
+
+  // ============================================================
+  // PRESETS
+  // ============================================================
+  var PRESETS = [
+    { label:"Healthy Adult", age:34, sex:"M", weight:78, height:178, frail:false, caseType:"elective" },
+    { label:"Elderly, Frail", age:81, sex:"F", weight:58, height:160, frail:true, caseType:"elective" },
+    { label:"Obese Adult", age:47, sex:"M", weight:128, height:174, frail:false, caseType:"elective" },
+    { label:"Trauma — RSI", age:29, sex:"M", weight:82, height:180, frail:false, caseType:"rsi" }
+  ];
+
+  function randomPatient(){
+    var sex = Math.random()<0.5 ? "M" : "F";
+    var age = Math.round(20 + Math.random()*70);
+    var height = Math.round((sex==="M"?165:152) + Math.random()*(sex==="M"?28:26));
+    var weight = Math.round(50 + Math.random()*75);
+    var caseTypes = ["elective","elective","rsi","sedation"];
+    return {
+      age:age, sex:sex, weight:weight, height:height,
+      frail: age>=70 ? Math.random()<0.45 : Math.random()<0.1,
+      caseType: caseTypes[Math.floor(Math.random()*caseTypes.length)]
+    };
+  }
+
+  // ============================================================
+  // ELEMENTS
+  // ============================================================
+  var els = {
+    presetRow: document.getElementById("preset-row"),
+    inAge: document.getElementById("in-age"),
+    inSex: document.getElementById("in-sex"),
+    inWeight: document.getElementById("in-weight"),
+    inHeight: document.getElementById("in-height"),
+    frailToggle: document.getElementById("frail-toggle"),
+    caseSeg: document.getElementById("case-seg"),
+    computedCard: document.getElementById("computed-card"),
+    patientChips: document.getElementById("patient-chips"),
+    clock: document.getElementById("clock"),
+    newPatientBtn: document.getElementById("new-patient-btn"),
+    resetCaseBtn: document.getElementById("reset-case-btn"),
+    statusBanner: document.getElementById("status-banner"),
+    statusText: document.getElementById("status-text"),
+    reverseBtn: document.getElementById("reverse-btn"),
+    vHr: document.getElementById("v-hr"),
+    vBp: document.getElementById("v-bp"),
+    vSpo2: document.getElementById("v-spo2"),
+    vRr: document.getElementById("v-rr"),
+    vRrTile: document.getElementById("v-rr-tile"),
+    vRrUnit: document.getElementById("v-rr-unit"),
+    cartGrid: document.getElementById("cart-grid"),
+    logBody: document.getElementById("log-body"),
+    logEmpty: document.getElementById("log-empty")
+  };
+
+  // ---- presets UI ----
+  PRESETS.forEach(function(p){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "preset-btn";
+    b.textContent = p.label;
+    b.addEventListener("click", function(){ applyPatient(p); });
+    els.presetRow.appendChild(b);
+  });
+
+  function applyPatient(p){
+    patient = { age:p.age, sex:p.sex, weight:p.weight, height:p.height };
+    frail = !!p.frail;
+    caseType = p.caseType || "elective";
+    els.inAge.value = patient.age;
+    els.inSex.value = patient.sex;
+    els.inWeight.value = patient.weight;
+    els.inHeight.value = patient.height;
+    els.frailToggle.classList.toggle("on", frail);
+    Array.prototype.forEach.call(els.caseSeg.querySelectorAll("button"), function(b){
+      b.classList.toggle("active", b.getAttribute("data-case")===caseType);
+    });
+    resetCase(true);
+  }
+
+  function readPatientFromInputs(){
+    patient = {
+      age: clamp(parseInt(els.inAge.value,10)||45, 18, 100),
+      sex: els.inSex.value,
+      weight: clamp(parseFloat(els.inWeight.value)||70, 20, 300),
+      height: clamp(parseFloat(els.inHeight.value)||170, 100, 230)
+    };
+  }
+
+  [els.inAge, els.inSex, els.inWeight, els.inHeight].forEach(function(el){
+    el.addEventListener("input", function(){ readPatientFromInputs(); renderAll(); });
+    el.addEventListener("change", function(){ readPatientFromInputs(); renderAll(); });
+  });
+
+  els.frailToggle.addEventListener("click", function(){
+    frail = !frail;
+    els.frailToggle.classList.toggle("on", frail);
+    renderAll();
+  });
+
+  Array.prototype.forEach.call(els.caseSeg.querySelectorAll("button"), function(b){
+    b.addEventListener("click", function(){
+      Array.prototype.forEach.call(els.caseSeg.querySelectorAll("button"), function(x){ x.classList.remove("active"); });
+      b.classList.add("active");
+      caseType = b.getAttribute("data-case");
+      renderAll();
+    });
+  });
+
+  els.newPatientBtn.addEventListener("click", function(){ applyPatient(randomPatient()); });
+  els.resetCaseBtn.addEventListener("click", function(){ resetCase(false); });
+  els.reverseBtn.addEventListener("click", function(){
+    paralyzed = false;
+    els.reverseBtn.style.display = "none";
+    renderStatus();
+  });
+
+  function resetCase(newPatientFlag){
+    caseStartTime = null;
+    effects = [];
+    paralyzed = false;
+    hypnoticGiven = false;
+    cumulative = {};
+    logRows = [];
+    els.clock.textContent = "--:--";
+    els.reverseBtn.style.display = "none";
+    renderAll();
+    renderLog();
+  }
+
+  // ============================================================
+  // TARGET RANGE COMPUTATION
+  // ============================================================
+  function ageFrailFactor(drug){
+    if(!drug.ageFrailSensitive) return 1;
+    var f = 1;
+    if(isElderly(patient)) f *= 0.75;
+    if(frail) f *= 0.7;
+    // extra sensitivity for benzo/opioid classes
+    if(drug.cls==="benzo" || drug.cls==="opioid"){
+      if(isElderly(patient)) f *= 0.85;
+      if(frail) f *= 0.85;
+    }
+    return f;
+  }
+
+  function targetRange(drug){
+    var ctx = drug.contexts[caseType];
+    if(!ctx) return null;
+    var f = ageFrailFactor(drug);
+    return { lo: ctx.lo*f, hi: ctx.hi*f, raw: ctx };
+  }
+
+  // ============================================================
+  // VITALS ENGINE
+  // ============================================================
+  function newBaseline(){
+    var hr = 72 + (Math.random()*10-5);
+    var sbp = 122 + (Math.random()*14-7);
+    var dbp = 76 + (Math.random()*8-4);
+    var spo2 = 98;
+    var rr = 15 + (Math.random()*3-1.5);
+    if(isElderly(patient)){ sbp += 10; hr -= 3; }
+    if(frail){ sbp -= 8; hr -= 3; spo2 -= 1; }
+    vBase = { hr:round1(hr), sbp:round1(sbp), dbp:round1(dbp), spo2:round1(spo2), rr:round1(rr) };
+  }
+  newBaseline();
+
+  function addEffect(drugId, dosePerKgActual, range){
+    var prof = EFFECTS[drugId];
+    if(!prof) return;
+    var mid = range ? (range.lo+range.hi)/2 : dosePerKgActual;
+    var factor = mid>0 ? clamp(dosePerKgActual/mid, 0, 3) : 1;
+    effects.push({
+      start: Date.now(), duration: prof.duration*1000,
+      hr: prof.hr*factor, sbp: prof.sbp*factor, dbp: prof.dbp*factor,
+      rr: prof.rr*factor, spo2: prof.spo2*factor
+    });
+  }
+
+  function tickVitals(){
+    var now = Date.now();
+    effects = effects.filter(function(e){ return now-e.start <= e.duration; });
+    var hr=vBase.hr, sbp=vBase.sbp, dbp=vBase.dbp, spo2=vBase.spo2, rr=vBase.rr;
+    effects.forEach(function(e){
+      var t = (now-e.start)/e.duration;
+      var k = 1 - t; // linear decay 1 -> 0
+      hr += e.hr*k; sbp += e.sbp*k; dbp += e.dbp*k; rr += e.rr*k; spo2 += e.spo2*k;
+    });
+    hr = clamp(hr,34,168); sbp = clamp(sbp,55,200); dbp = clamp(dbp,30,120); spo2 = clamp(spo2,78,100);
+    rr = paralyzed ? 0 : clamp(rr,4,30);
+
+    els.vHr.textContent = Math.round(hr);
+    els.vBp.textContent = Math.round(sbp) + "/" + Math.round(dbp);
+    els.vSpo2.textContent = Math.round(spo2);
+    els.vRr.textContent = paralyzed ? "0" : Math.round(rr);
+    els.vRrUnit.textContent = paralyzed ? "APNEA" : "br/min";
+    els.vRrTile.classList.toggle("apnea", paralyzed);
+
+    renderStatus();
+  }
+
+  function renderStatus(){
+    var cls, text;
+    if(paralyzed){ cls="paralyzed"; text="Paralyzed — controlled ventilation required"; }
+    else if(hypnoticGiven){ cls="anesthetized"; text="Anesthetized / deep sedation"; }
+    else if(cumulative.midazolam || cumulative.fentanyl){ cls="sedated"; text="Sedated"; }
+    else { cls="awake"; text="Awake / baseline"; }
+    els.statusBanner.className = "status-banner " + cls;
+    els.statusText.textContent = text;
+    els.reverseBtn.style.display = paralyzed ? "inline-block" : "none";
+  }
+
+  // ============================================================
+  // CLOCK
+  // ============================================================
+  function formatClock(ms){
+    var s = Math.floor(ms/1000);
+    var m = Math.floor(s/60);
+    var ss = s%60;
+    return (m<10?"0":"")+m+":"+(ss<10?"0":"")+ss;
+  }
+  function tickClock(){
+    if(caseStartTime==null){ els.clock.textContent = "--:--"; return; }
+    els.clock.textContent = formatClock(Date.now()-caseStartTime);
+  }
+  clockTimer = setInterval(tickClock, 1000);
+  vitalsTimer = setInterval(tickVitals, 500);
+
+  // ============================================================
+  // DRUG CART
+  // ============================================================
+  var cardRefs = {};
+
+  DRUGS.forEach(function(drug){
+    var card = document.createElement("div");
+    card.className = "drug-card";
+    card.setAttribute("data-drug", drug.id);
+
+    var concControl = "";
+    if(drug.concOptions){
+      concControl = '<select class="dc-conc-select" data-role="conc">' +
+        drug.concOptions.map(function(o){ return '<option value="'+o.v+'"'+(o.v===drug.conc?" selected":"")+'>'+o.label+'</option>'; }).join("") +
+        '</select>';
+    } else {
+      concControl = '<div class="dc-meta">' + drug.concLabel + '</div>';
+    }
+
+    card.innerHTML =
+      '<div class="dc-head"><span class="dc-name">' + drug.name + '</span><span class="dc-class" style="background:var(--'+drug.cls+')">' + drug.clsLabel + '</span></div>' +
+      concControl +
+      '<div class="dc-range" data-role="range">–</div>' +
+      '<div class="dc-inputs">' +
+        '<div class="field"><label>Dose (' + drug.unit + ')</label><input type="number" min="0" step="0.05" data-role="amount" /></div>' +
+        '<div class="field"><label>Volume (mL)</label><input type="number" min="0" step="0.05" data-role="volume" /></div>' +
+      '</div>' +
+      '<div class="dc-feedback" data-role="feedback">Enter a dose to check it against this patient’s target range.</div>' +
+      '<div class="dc-note">' + drug.note + '</div>' +
+      '<div class="dc-footer"><span class="dc-total" data-role="total">Given so far: none</span><button type="button" class="dc-push" data-role="push">Push</button></div>';
+
+    els.cartGrid.appendChild(card);
+
+    var amountInput = card.querySelector('[data-role="amount"]');
+    var volumeInput = card.querySelector('[data-role="volume"]');
+    var concSelect = card.querySelector('[data-role="conc"]');
+    var pushBtn = card.querySelector('[data-role="push"]');
+
+    function currentConc(){
+      if(concSelect) return parseFloat(concSelect.value);
+      return drug.conc;
+    }
+
+    amountInput.addEventListener("input", function(){
+      var amt = parseFloat(amountInput.value);
+      if(!isNaN(amt)){ volumeInput.value = round1(amt/currentConc()*100)/100; }
+      updateCardFeedback(drug, card);
+    });
+    volumeInput.addEventListener("input", function(){
+      var vol = parseFloat(volumeInput.value);
+      if(!isNaN(vol)){ amountInput.value = round1(vol*currentConc()*100)/100; }
+      updateCardFeedback(drug, card);
+    });
+    if(concSelect){
+      concSelect.addEventListener("change", function(){
+        var vol = parseFloat(volumeInput.value);
+        if(!isNaN(vol)){ amountInput.value = round1(vol*currentConc()*100)/100; }
+        updateCardFeedback(drug, card);
+      });
+    }
+    pushBtn.addEventListener("click", function(){ pushDrug(drug, card, amountInput, volumeInput); });
+
+    cardRefs[drug.id] = { card:card, amountInput:amountInput, volumeInput:volumeInput, concSelect:concSelect, pushBtn:pushBtn };
+  });
+
+  function badgeClassFor(status){
+    if(status==="ok") return "ok";
+    if(status==="below") return "info";
+    if(status==="above") return "warn";
+    return "danger";
+  }
+
+  function evaluateDose(drug, amount){
+    var range = targetRange(drug);
+    var dw = dosingWeight(drug, patient);
+    var perKg = dw>0 ? amount/dw : 0;
+    if(!range){
+      return { perKg:perKg, dw:dw, range:null, status:"na", text:"Not used in this clinical context.", overRatio:1 };
+    }
+    var status, text, overRatio = range.hi>0 ? perKg/range.hi : 1;
+    if(perKg < range.lo*0.999){
+      status = "below";
+      text = "Below typical range (" + round1(range.lo) + "–" + round1(range.hi) + " " + drug.unit + "/kg) — may be subtherapeutic.";
+    } else if(perKg <= range.hi*1.001){
+      status = "ok";
+      text = "Within typical range (" + round1(range.lo) + "–" + round1(range.hi) + " " + drug.unit + "/kg).";
+    } else if(overRatio <= 1.3){
+      status = "above";
+      text = "Above typical range (" + round1(range.lo) + "–" + round1(range.hi) + " " + drug.unit + "/kg) — reassess.";
+    } else if(overRatio <= 3){
+      status = "danger";
+      text = "Significantly exceeds typical range (" + round1(range.lo) + "–" + round1(range.hi) + " " + drug.unit + "/kg).";
+    } else {
+      status = "danger";
+      text = "More than 3× the typical dose — check for a decimal point or unit error before pushing.";
+    }
+    return { perKg:perKg, dw:dw, range:range, status:status, text:text, overRatio:overRatio };
+  }
+
+  function updateCardFeedback(drug, card){
+    var fb = card.querySelector('[data-role="feedback"]');
+    var amt = parseFloat(cardRefs[drug.id].amountInput.value);
+    if(isNaN(amt) || amt<=0){
+      fb.className = "dc-feedback";
+      fb.textContent = "Enter a dose to check it against this patient’s target range.";
+      return;
+    }
+    var ev = evaluateDose(drug, amt);
+    fb.className = "dc-feedback " + badgeClassFor(ev.status);
+    var kgLabel = ev.dw !== patient.weight ? " (using IBW " + round1(ev.dw) + " kg)" : "";
+    fb.textContent = round1(ev.perKg) + " " + drug.unit + "/kg" + kgLabel + " — " + ev.text;
+  }
+
+  function pushDrug(drug, card, amountInput, volumeInput){
+    var amt = parseFloat(amountInput.value);
+    if(isNaN(amt) || amt<=0){ return; }
+
+    var range = targetRange(drug);
+    if(!range){
+      window.alert(drug.name + " is not used in the current clinical context (" + caseTypeLabel(caseType) + ").");
+      return;
+    }
+
+    if(drug.requiresHypnotic && !hypnoticGiven){
+      var proceed = window.confirm(
+        "Safety check: no induction/hypnotic agent has been given yet.\n\n" +
+        "Administering a paralytic to an awake patient is contraindicated outside a specific protocol.\n\n" +
+        "Push " + drug.name + " anyway?"
+      );
+      if(!proceed) return;
+    }
+
+    if(caseStartTime==null){ caseStartTime = Date.now(); tickClock(); }
+
+    var vol = parseFloat(volumeInput.value) || (amt/(cardRefs[drug.id].concSelect ? parseFloat(cardRefs[drug.id].concSelect.value) : drug.conc));
+    var ev = evaluateDose(drug, amt);
+
+    if(!cumulative[drug.id]) cumulative[drug.id] = { mg:0, mL:0 };
+    cumulative[drug.id].mg += amt;
+    cumulative[drug.id].mL += vol;
+
+    if(HYPNOTIC_IDS.indexOf(drug.id)>=0){ hypnoticGiven = true; }
+    if(drug.id==="rocuronium" || drug.id==="succinylcholine"){ paralyzed = true; }
+
+    addEffect(drug.id, ev.perKg, range);
+
+    logRows.unshift({
+      time: formatClock(Date.now()-caseStartTime),
+      name: drug.name,
+      cls: drug.cls,
+      amt: round1(amt), unit: drug.unit,
+      vol: round1(vol),
+      perKg: round1(ev.perKg),
+      basis: ev.dw !== patient.weight ? "IBW" : "TBW",
+      status: ev.status
+    });
+
+    renderLog();
+    renderCartTotals();
+    renderStatus();
+  }
+
+  function caseTypeLabel(ct){
+    if(ct==="elective") return "Elective Induction";
+    if(ct==="rsi") return "RSI";
+    return "Procedural Sedation";
+  }
+
+  // ============================================================
+  // RENDER
+  // ============================================================
+  function renderPatientChips(){
+    var b = bmi(patient);
+    var chips = [
+      '<span class="pchip">' + patient.age + ' yo ' + (patient.sex==="M"?"M":"F") + '</span>',
+      '<span class="pchip"><b>' + patient.weight + ' kg</b></span>',
+      '<span class="pchip">' + patient.height + ' cm</span>',
+      '<span class="pchip' + (isObese(patient)?' flag':'') + '">BMI ' + round1(b) + '</span>',
+      '<span class="pchip">' + caseTypeLabel(caseType) + '</span>'
+    ];
+    if(isElderly(patient)) chips.push('<span class="pchip flag">Elderly</span>');
+    if(frail) chips.push('<span class="pchip flag">Frail</span>');
+    els.patientChips.innerHTML = chips.join("");
+  }
+
+  function renderComputed(){
+    var b = bmi(patient);
+    var obese = isObese(patient);
+    var html = '';
+    html += '<div class="row"><span>BMI</span><b class="bmi-tag' + (obese?' high':'') + '">' + round1(b) + ' — ' + bmiLabel(b) + '</b></div>';
+    html += '<div class="row"><span>Total body weight</span><b>' + patient.weight + ' kg</b></div>';
+    if(obese){
+      html += '<div class="row"><span>Ideal body weight (Devine)</span><b>' + ibw(patient) + ' kg</b></div>';
+      html += '<div class="row"><span style="max-width:60%;">Propofol / etomidate / rocuronium dosed on IBW; succinylcholine, ketamine, midazolam, fentanyl, lidocaine on TBW.</span></div>';
+    }
+    html += '<div class="row"><span>Elderly (≥65)</span><b>' + (isElderly(patient)?"Yes":"No") + '</b></div>';
+    els.computedCard.innerHTML = html;
+  }
+
+  function renderCart(){
+    DRUGS.forEach(function(drug){
+      var ref = cardRefs[drug.id];
+      var range = targetRange(drug);
+      var rangeEl = ref.card.querySelector('[data-role="range"]');
+      var disabled = !range;
+      ref.card.classList.toggle("disabled", disabled);
+      ref.pushBtn.disabled = disabled;
+      if(disabled){
+        rangeEl.innerHTML = 'Not used for ' + caseTypeLabel(caseType).toLowerCase() + '.';
+      } else {
+        var dw = dosingWeight(drug, patient);
+        var basisNote = dw!==patient.weight ? ' <span style="color:var(--faint);">(on IBW ' + round1(dw) + ' kg)</span>' : '';
+        rangeEl.innerHTML = 'Target: <b>' + round1(range.lo) + '–' + round1(range.hi) + ' ' + drug.unit + '/kg</b>' + basisNote;
+      }
+      updateCardFeedback(drug, ref.card);
+    });
+  }
+
+  function renderCartTotals(){
+    DRUGS.forEach(function(drug){
+      var ref = cardRefs[drug.id];
+      var totalEl = ref.card.querySelector('[data-role="total"]');
+      var c = cumulative[drug.id];
+      if(!c){ totalEl.textContent = "Given so far: none"; return; }
+      var dw = dosingWeight(drug, patient);
+      var perKg = dw>0 ? c.mg/dw : 0;
+      totalEl.textContent = "Given so far: " + round1(c.mg) + " " + drug.unit + " (" + round1(perKg) + " " + drug.unit + "/kg) / " + round1(c.mL) + " mL";
+    });
+  }
+
+  function renderLog(){
+    if(logRows.length===0){
+      els.logBody.innerHTML = "";
+      els.logEmpty.style.display = "block";
+      return;
+    }
+    els.logEmpty.style.display = "none";
+    els.logBody.innerHTML = logRows.map(function(r){
+      return '<tr>' +
+        '<td>' + r.time + '</td>' +
+        '<td><span style="color:var(--'+r.cls+')">●</span> ' + r.name + '</td>' +
+        '<td>' + r.amt + ' ' + r.unit + '</td>' +
+        '<td>' + r.vol + ' mL</td>' +
+        '<td>' + r.perKg + ' ' + r.unit + '/kg</td>' +
+        '<td>' + r.basis + '</td>' +
+        '<td><span class="log-badge ' + badgeClassFor(r.status) + '">' + r.status.toUpperCase() + '</span></td>' +
+        '</tr>';
+    }).join("");
+  }
+
+  function renderAll(){
+    renderPatientChips();
+    renderComputed();
+    renderCart();
+    renderCartTotals();
+    renderStatus();
+  }
+
+  // ============================================================
+  // INIT
+  // ============================================================
+  applyPatient(PRESETS[0]);
+})();
+</script>
+
+</body>
+</html>

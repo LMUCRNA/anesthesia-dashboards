@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Coronary Territory Explorer</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🫀</text></svg>">
+<style>
+  :root{
+    --paper:#f2f0ec;
+    --panel:#ffffff;
+    --panel-2:#faf8f5;
+    --ink:#211b17;
+    --muted:#6b6058;
+    --faint:#9a9088;
+    --line:#e0d8d0;
+    --accent:#8a4a3a;
+    --accent-deep:#6e392c;
+    --accent-ink:#fff9f6;
+
+    --lad:#0d7377;
+    --lcx:#7a4fa3;
+    --rca:#c07a1e;
+    --lm:#3a4750;
+    --infarct:#b23a3a;
+    --infarct-bg:#f8e8e6;
+    --myo:#e6d9d0;
+    --myo-line:#c9b8ac;
+
+    --warn:#b5711a;
+    --warn-bg:#f7edde;
+    --danger:#b23a3a;
+    --danger-bg:#f8e8e6;
+
+    --shadow:0 1px 2px rgba(30,20,15,0.06), 0 8px 24px rgba(30,20,15,0.07);
+    --font-display: ui-serif, "Iowan Old Style", "Palatino Linotype", "URW Palladio L", Palatino, Georgia, serif;
+    --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --paper:#181310;
+      --panel:#221b17;
+      --panel-2:#1c1613;
+      --ink:#f3ece6;
+      --muted:#b3a89e;
+      --faint:#786c62;
+      --line:#3a2f28;
+      --accent:#d98f6f;
+      --accent-deep:#e8a888;
+      --accent-ink:#241009;
+
+      --lad:#3fc4b9;
+      --lcx:#c19bec;
+      --rca:#e3a857;
+      --lm:#9fb4c0;
+      --infarct:#e0776f;
+      --infarct-bg:#33201d;
+      --myo:#2c221e;
+      --myo-line:#453832;
+
+      --warn:#e3a857;
+      --warn-bg:#332512;
+      --danger:#e0776f;
+      --danger-bg:#331815;
+      --shadow:0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.4);
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#181310; --panel:#221b17; --panel-2:#1c1613; --ink:#f3ece6; --muted:#b3a89e; --faint:#786c62; --line:#3a2f28;
+    --accent:#d98f6f; --accent-deep:#e8a888; --accent-ink:#241009;
+    --lad:#3fc4b9; --lcx:#c19bec; --rca:#e3a857; --lm:#9fb4c0; --infarct:#e0776f; --infarct-bg:#33201d;
+    --myo:#2c221e; --myo-line:#453832;
+    --warn:#e3a857; --warn-bg:#332512; --danger:#e0776f; --danger-bg:#331815;
+    --shadow:0 1px 2px rgba(0,0,0,0.35), 0 8px 24px rgba(0,0,0,0.4);
+  }
+
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--paper); color:var(--ink); font-family:var(--font-body); line-height:1.5; }
+  ::selection{ background:var(--accent); color:var(--accent-ink); }
+
+  .app-header{
+    background:linear-gradient(120deg, var(--accent-deep) 0%, var(--accent) 100%);
+    color:#fffaf7; padding:1.7rem 1.5rem 1.5rem;
+  }
+  .header-inner{ max-width:1320px; margin:0 auto; }
+  .eyebrow{ font-size:0.72rem; letter-spacing:0.11em; text-transform:uppercase; font-weight:600; opacity:0.88; margin:0 0 0.4rem; }
+  .app-header h1{ font-family:var(--font-display); margin:0 0 0.45rem; font-size:clamp(1.4rem, 1.05rem + 1.5vw, 2rem); font-weight:600; text-wrap:balance; }
+  .app-header p{ margin:0; max-width:68ch; font-size:0.94rem; opacity:0.94; }
+
+  main.layout{
+    max-width:1320px; margin:0 auto; padding:1.5rem 1.5rem 2rem;
+    display:grid; grid-template-columns:20rem 1fr; gap:1.25rem; align-items:start;
+  }
+  @media (max-width:980px){ main.layout{ grid-template-columns:1fr; } }
+
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow); padding:1.2rem 1.2rem 1.3rem; }
+  .panel + .panel{ margin-top:1.25rem; }
+  .panel h2{ font-family:var(--font-display); font-size:1.02rem; font-weight:600; margin:0 0 0.9rem; }
+
+  /* dominance segmented control */
+  .seg{ display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button{ flex:1; border:none; background:var(--panel-2); color:var(--muted); font-family:var(--font-body); font-size:0.76rem; font-weight:600; padding:0.55rem 0.3rem; cursor:pointer; line-height:1.25; }
+  .seg button.active{ background:var(--accent); color:var(--accent-ink); }
+  .dom-note{ margin-top:0.6rem; font-size:0.78rem; color:var(--muted); }
+  .dom-note b{ color:var(--ink); }
+
+  /* vessel legend list */
+  .legend-group{ margin-top:1.1rem; }
+  .legend-group:first-child{ margin-top:0; }
+  .legend-group-title{
+    font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted);
+    display:flex; align-items:center; gap:0.4rem; margin-bottom:0.4rem;
+  }
+  .legend-group-title .swatch{ width:9px; height:9px; border-radius:50%; flex:0 0 auto; }
+  .vessel-btn{
+    display:flex; align-items:center; gap:0.55rem; width:100%; text-align:left;
+    background:none; border:1px solid transparent; border-radius:8px; padding:0.4rem 0.5rem;
+    font-family:var(--font-body); font-size:0.83rem; color:var(--ink); cursor:pointer;
+  }
+  .vessel-btn:hover{ background:var(--panel-2); }
+  .vessel-btn.active{ background:var(--infarct-bg); border-color:var(--infarct); font-weight:600; }
+  .vessel-btn .dot{ width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+  .vessel-btn .alert-mark{ margin-left:auto; font-size:0.68rem; font-weight:700; padding:0.1rem 0.4rem; border-radius:999px; }
+  .vessel-btn .alert-mark.warn{ background:var(--warn-bg); color:var(--warn); }
+  .vessel-btn .alert-mark.danger{ background:var(--danger-bg); color:var(--danger); }
+
+  .clear-btn{
+    width:100%; margin-top:1.1rem; padding:0.55rem 0.6rem; border-radius:8px; border:1px solid var(--line);
+    background:var(--panel-2); color:var(--muted); font-family:var(--font-body); font-size:0.8rem; font-weight:600; cursor:pointer;
+  }
+  .clear-btn:hover{ color:var(--ink); }
+
+  /* diagram panel */
+  .diagram-wrap{ display:flex; justify-content:center; }
+  svg#heart{ width:100%; max-width:480px; height:auto; display:block; }
+  .vessel-path{ cursor:pointer; transition:opacity 0.2s ease, stroke-width 0.2s ease; }
+  .vessel-path:hover{ filter:brightness(1.15); }
+  .territory{ pointer-events:none; transition:opacity 0.25s ease; }
+  .node-marker{ cursor:pointer; }
+  .node-ring{ transition:opacity 0.2s ease, r 0.2s ease; }
+  .svg-label{ font-family:var(--font-mono); font-size:12px; fill:var(--ink); }
+  .svg-label-bg{ fill:var(--panel); opacity:0.82; }
+
+  @media (prefers-reduced-motion: no-preference){
+    .node-ring.pulse{ animation:pulse-ring 1.6s ease-out infinite; }
+  }
+  @keyframes pulse-ring{
+    0%{ opacity:0.7; r:9; }
+    100%{ opacity:0; r:20; }
+  }
+
+  .diagram-caption{ text-align:center; font-size:0.78rem; color:var(--faint); margin-top:0.6rem; }
+  .diagram-caption .k{ display:inline-flex; align-items:center; gap:0.3rem; margin:0 0.5rem; }
+  .diagram-caption .k .ln{ display:inline-block; width:16px; height:0; border-top:2px solid var(--muted); }
+  .diagram-caption .k .ln.dashed{ border-top-style:dashed; }
+
+  /* info card */
+  .note-card{ border-radius:12px; background:var(--panel-2); border:1px solid var(--line); padding:1.1rem 1.2rem; }
+  .note-head{ display:flex; align-items:center; justify-content:space-between; gap:0.6rem; margin-bottom:0.6rem; flex-wrap:wrap; }
+  .note-head .vesselname{ font-family:var(--font-display); font-size:1.15rem; font-weight:600; }
+  .chips{ display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.8rem; }
+  .chip{ font-family:var(--font-mono); font-size:0.74rem; padding:0.28rem 0.6rem; border-radius:999px; background:var(--panel); border:1px solid var(--line); color:var(--muted); }
+  .chip.sys{ color:#fff; border-color:transparent; }
+  .chip.alert-warn{ background:var(--warn-bg); color:var(--warn); border-color:transparent; }
+  .chip.alert-danger{ background:var(--danger-bg); color:var(--danger); border-color:transparent; }
+  .note-card h3{ font-family:var(--font-body); font-size:0.72rem; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin:0.9rem 0 0.3rem; }
+  .note-card h3:first-of-type{ margin-top:0; }
+  .note-card p{ margin:0; font-size:0.92rem; color:var(--ink); }
+  .dom-line{ margin-top:0.9rem; padding-top:0.7rem; border-top:1px dashed var(--line); font-size:0.85rem; color:var(--muted); }
+  .dom-line b{ color:var(--ink); }
+  .empty-state{ text-align:center; padding:1.2rem 1rem; color:var(--muted); font-size:0.9rem; }
+
+  footer{ max-width:1320px; margin:0 auto; padding:0 1.5rem 2rem; font-size:0.78rem; color:var(--faint); }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-inner">
+    <p class="eyebrow">Nurse Anesthesia Education</p>
+    <h1>Coronary Territory Explorer</h1>
+    <p>A clickable map of the coronary circulation. Select any artery or branch to see its anatomic course, the myocardium it supplies, its ECG correlate, and the anesthesia-relevant consequences of its occlusion.</p>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- ================= CONTROLS ================= -->
+  <div class="controls-col">
+    <section class="panel" aria-label="Coronary dominance">
+      <h2>Coronary dominance</h2>
+      <div class="seg" id="dom-seg">
+        <button type="button" data-dom="right" class="active">Right<br />(~70%)</button>
+        <button type="button" data-dom="co">Co-dominant<br />(~20%)</button>
+        <button type="button" data-dom="left">Left<br />(~10%)</button>
+      </div>
+      <p class="dom-note" id="dom-note">The <b>RCA</b> supplies the posterior descending and AV nodal arteries. Selecting a dominance-dependent vessel below shows how its territory shifts.</p>
+    </section>
+
+    <section class="panel" aria-label="Vessel selector">
+      <h2>Select a vessel</h2>
+      <div id="legend"></div>
+      <button type="button" class="clear-btn" id="clear-btn">Clear selection</button>
+    </section>
+  </div>
+
+  <!-- ================= DIAGRAM + INFO ================= -->
+  <div class="results-col">
+    <section class="panel" aria-label="Coronary artery diagram">
+      <h2>Anterior-oblique schematic <span style="font-weight:400;color:var(--muted);font-size:0.78rem;">— click a vessel or use the list</span></h2>
+      <div class="diagram-wrap">
+        <svg id="heart" viewBox="0 0 520 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schematic coronary artery diagram">
+          <defs>
+            <clipPath id="heartClip"><path d="M235,120 C260,95 300,90 330,100 C380,112 420,140 440,190 C460,235 465,280 460,320 C452,380 430,420 400,460 C360,510 300,545 220,555 C175,560 150,545 145,520 C120,480 95,430 85,370 C75,310 78,255 100,205 C118,165 150,135 190,120 C205,113 220,113 235,120 Z"/></clipPath>
+          </defs>
+
+          <!-- context: great vessels & atria -->
+          <g opacity="0.9">
+            <rect x="278" y="58" width="42" height="60" rx="16" fill="var(--myo)" stroke="var(--myo-line)" />
+            <rect x="326" y="52" width="44" height="58" rx="16" fill="var(--myo)" stroke="var(--myo-line)" />
+            <ellipse cx="178" cy="78" rx="30" ry="24" fill="var(--myo)" stroke="var(--myo-line)" />
+            <ellipse cx="402" cy="92" rx="34" ry="28" fill="var(--myo)" stroke="var(--myo-line)" />
+          </g>
+
+          <!-- ventricular mass -->
+          <path d="M235,120 C260,95 300,90 330,100 C380,112 420,140 440,190 C460,235 465,280 460,320 C452,380 430,420 400,460 C360,510 300,545 220,555 C175,560 150,545 145,520 C120,480 95,430 85,370 C75,310 78,255 100,205 C118,165 150,135 190,120 C205,113 220,113 235,120 Z"
+                fill="var(--myo)" stroke="var(--myo-line)" stroke-width="2.5" />
+
+          <!-- territory overlays, clipped to ventricular mass -->
+          <g clip-path="url(#heartClip)">
+            <path id="t-anterior" class="territory" d="M330,190 C300,300 260,430 195,520 C160,470 140,400 145,330 C150,255 190,190 250,150 C280,160 310,172 330,190 Z" fill="var(--infarct)" opacity="0" />
+            <path id="t-septal" class="territory" d="M300,140 C270,220 240,300 220,380 C205,440 195,490 190,540" fill="none" stroke="var(--infarct)" stroke-width="52" stroke-linecap="round" opacity="0" />
+            <path id="t-lateral" class="territory" d="M300,140 C260,120 210,115 175,130 C150,140 130,155 115,180 C95,215 82,260 85,310 C87,350 95,385 110,415" fill="none" stroke="var(--infarct)" stroke-width="56" stroke-linecap="round" opacity="0" />
+            <path id="t-rv" class="territory" d="M320,150 C360,145 400,160 425,195 C445,225 455,260 458,295 C452,350 430,400 398,438" fill="none" stroke="var(--infarct)" stroke-width="66" stroke-linecap="round" opacity="0" />
+            <path id="t-inferoposterior" class="territory" d="M398,438 C355,480 310,505 265,508 C240,520 210,530 185,538 M270,500 C220,470 170,450 130,430" fill="none" stroke="var(--infarct)" stroke-width="60" stroke-linecap="round" opacity="0" />
+          </g>
+
+          <!-- outline redraw on top for crisp edge -->
+          <path d="M235,120 C260,95 300,90 330,100 C380,112 420,140 440,190 C460,235 465,280 460,320 C452,380 430,420 400,460 C360,510 300,545 220,555 C175,560 150,545 145,520 C120,480 95,430 85,370 C75,310 78,255 100,205 C118,165 150,135 190,120 C205,113 220,113 235,120 Z"
+                fill="none" stroke="var(--myo-line)" stroke-width="2.5" />
+
+          <!-- LA branch marker (atrial territory) -->
+          <ellipse id="marker-la" cx="178" cy="78" rx="30" ry="24" fill="none" stroke="var(--lcx)" stroke-width="0" opacity="0" />
+
+          <!-- vessels -->
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Left main -->
+            <path data-vessel="lm" class="vessel-path" d="M300,118 C298,128 298,134 300,140" stroke="var(--lm)" stroke-width="9" />
+
+            <!-- LAD system -->
+            <path data-vessel="lad-prox" class="vessel-path" d="M300,140 C280,180 260,225 245,265" stroke="var(--lad)" stroke-width="7" />
+            <path data-vessel="lad-distal" class="vessel-path" d="M245,265 C225,330 205,400 190,460 C183,490 186,518 190,540" stroke="var(--lad)" stroke-width="6" />
+            <path data-vessel="lad-septals" class="vessel-path" d="M275,220 L302,209" stroke="var(--lad)" stroke-width="4" />
+            <path data-vessel="lad-septals" class="vessel-path" d="M255,290 L282,283" stroke="var(--lad)" stroke-width="4" />
+            <path data-vessel="lad-septals" class="vessel-path" d="M230,360 L257,356" stroke="var(--lad)" stroke-width="4" />
+            <path data-vessel="diagonals" class="vessel-path" d="M255,250 C220,232 182,218 145,212" stroke="var(--lad)" stroke-width="5" />
+            <path data-vessel="diagonals" class="vessel-path" d="M225,360 C190,350 155,346 120,352" stroke="var(--lad)" stroke-width="5" />
+
+            <!-- Circumflex system -->
+            <path data-vessel="lcx-prox" class="vessel-path" d="M300,140 C260,120 210,115 175,130 C150,140 130,155 115,180" stroke="var(--lcx)" stroke-width="7" />
+            <path data-vessel="lcx-prox" class="vessel-path" d="M115,180 C95,215 82,260 85,310 C87,350 95,385 110,415" stroke="var(--lcx)" stroke-width="6" stroke-dasharray="7 6" opacity="0.75" />
+            <path data-vessel="marginals" class="vessel-path" d="M138,168 C118,192 100,216 84,240" stroke="var(--lcx)" stroke-width="5" />
+            <path data-vessel="marginals" class="vessel-path" d="M96,300 C82,322 72,344 66,368" stroke="var(--lcx)" stroke-width="5" />
+            <path data-vessel="la-circ" class="vessel-path" d="M220,145 C202,124 182,106 165,94" stroke="var(--lcx)" stroke-width="4" />
+
+            <!-- RCA system -->
+            <path data-vessel="rca-prox" class="vessel-path" d="M320,150 C360,145 400,160 425,195 C445,225 455,260 458,295" stroke="var(--rca)" stroke-width="7" />
+            <path data-vessel="rca-prox" class="vessel-path" d="M458,295 C452,350 430,400 395,440 C355,480 310,505 270,510" stroke="var(--rca)" stroke-width="6" stroke-dasharray="7 6" opacity="0.75" />
+            <path data-vessel="conus" class="vessel-path" d="M322,152 C305,136 288,123 274,116" stroke="var(--rca)" stroke-width="4" />
+            <path data-vessel="sa-nodal" class="vessel-path" d="M330,150 C350,120 368,96 384,76" stroke="var(--rca)" stroke-width="4" />
+            <path data-vessel="acute-marginal" class="vessel-path" d="M432,228 C402,254 376,275 350,291" stroke="var(--rca)" stroke-width="5" />
+            <path data-vessel="av-nodal" class="vessel-path" d="M267,506 C258,489 250,470 246,452" stroke="var(--rca)" stroke-width="5" stroke-dasharray="5 5" opacity="0.85" />
+            <path data-vessel="pda" class="vessel-path" d="M267,506 C242,519 213,530 187,539" stroke="var(--rca)" stroke-width="6" stroke-dasharray="7 6" opacity="0.85" />
+            <path data-vessel="plb" class="vessel-path" d="M272,500 C222,471 172,450 132,431" stroke="var(--rca)" stroke-width="6" stroke-dasharray="7 6" opacity="0.85" />
+          </g>
+
+          <!-- conduction node markers -->
+          <g data-vessel="sa-nodal" class="node-marker">
+            <circle class="node-ring" cx="384" cy="72" r="9" fill="none" stroke="var(--ink)" opacity="0" />
+            <circle cx="384" cy="72" r="5.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5" />
+          </g>
+          <g data-vessel="av-nodal" class="node-marker">
+            <circle class="node-ring" cx="245" cy="448" r="9" fill="none" stroke="var(--ink)" opacity="0" />
+            <circle cx="245" cy="448" r="5.5" fill="var(--panel)" stroke="var(--ink)" stroke-width="1.5" />
+          </g>
+
+          <!-- orientation labels -->
+          <g>
+            <rect class="svg-label-bg" x="252" y="178" width="30" height="16" rx="3" />
+            <text class="svg-label" x="257" y="190">LAD</text>
+            <rect class="svg-label-bg" x="150" y="150" width="30" height="16" rx="3" />
+            <text class="svg-label" x="155" y="162">LCx</text>
+            <rect class="svg-label-bg" x="404" y="196" width="30" height="16" rx="3" />
+            <text class="svg-label" x="409" y="208">RCA</text>
+            <rect class="svg-label-bg" x="196" y="514" width="32" height="16" rx="3" />
+            <text class="svg-label" x="201" y="526">PDA</text>
+          </g>
+        </svg>
+      </div>
+      <p class="diagram-caption">
+        <span class="k"><span class="ln"></span> anterior-visible course</span>
+        <span class="k"><span class="ln dashed"></span> courses onto the posterior / diaphragmatic surface</span>
+      </p>
+    </section>
+
+    <section class="panel" aria-label="Vessel detail">
+      <h2>Vessel detail</h2>
+      <div id="info-panel"></div>
+    </section>
+  </div>
+
+</main>
+
+<footer>
+  Educational schematic for nurse anesthesia coursework — an anterior-oblique composite view drawn to show the full coronary tree in one diagram, not a precise anatomic projection. Vessel courses, branch points, and territory boundaries are simplified and generalized; true coronary anatomy varies considerably between individuals, and myocardial territories overlap at watershed borders just as they do in life. This tool is not a substitute for a cardiac anatomy atlas, coronary angiogram, or institutional ACLS/ECG training.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var SYS_LABEL = { lm:"Left main", lad:"LAD system", lcx:"Circumflex system", rca:"RCA system" };
+
+  var VESSELS = {
+    "lm": {
+      label:"Left Main Coronary Artery (LMCA)", group:"lm", system:"lm",
+      course:"Arises from the left aortic sinus and travels a short distance (roughly 1–2 cm) before bifurcating into the LAD and circumflex.",
+      supplies:"The combined LAD and circumflex territory — up to ~75% of the left ventricle, including the anteroseptal, anterior, apical, and lateral walls.",
+      ecg:"Diffuse ST depression in I, II, V4–V6 with ST elevation in aVR (often V1) — a pattern of severe or left main disease.",
+      clinical:"Occlusion is the classic “widow maker”: abrupt loss of most of the left ventricle causes immediate cardiogenic shock and is often fatal without emergent revascularization. Patients with known left main disease presenting for anesthesia carry a very high risk of hemodynamic collapse — avoid tachycardia and hypotension, both of which worsen an already critical myocardial oxygen supply–demand balance.",
+      alert:"danger", alertText:"Hemodynamic collapse risk", leads:"diffuse ST↓, aVR ST↑",
+      territory:["septal","anterior","lateral"], marker:null, domSensitive:false
+    },
+    "lad-prox": {
+      label:"LAD (proximal)", group:"lad", system:"lad",
+      course:"Continues from the left main down the anterior interventricular groove toward the apex, giving off septal perforators and diagonal branches along the way.",
+      supplies:"Anterior two-thirds of the interventricular septum and the anterior left ventricular wall.",
+      ecg:"ST elevation in V1–V4 (septal V1–V2, anterior V3–V4), with reciprocal ST depression in II, III, aVF.",
+      clinical:"Supplies more myocardium than any other single vessel — proximal occlusion carries the highest risk of cardiogenic shock and pump failure of any non-left-main lesion. Because septal perforators feed the proximal bundle branches, proximal LAD occlusion can also produce new right bundle branch block, left anterior fascicular block, or complete heart block.",
+      alert:"danger", alertText:"Largest territory; heart-block risk if proximal", leads:"V1–V4",
+      territory:["septal","anterior"], marker:null, domSensitive:false
+    },
+    "lad-septals": {
+      label:"Septal Perforator Branches", group:"lad", system:"lad",
+      course:"Short branches arising perpendicular to the LAD and plunging directly into the interventricular septum.",
+      supplies:"Anterior and mid interventricular septum, including the bundle of His and the proximal right and left bundle branches.",
+      ecg:"Q waves or ST elevation in V1–V2 — but watch the rhythm strip as closely as the ST segments here.",
+      clinical:"This is the conduction system's main blood supply besides the AV nodal artery. Ischemia here is a leading cause of new bundle branch block or complete heart block during an anterior MI — have pacing readily available.",
+      alert:"warn", alertText:"Conduction supply — bundle branch / heart block risk", leads:"V1–V2",
+      territory:["septal"], marker:null, domSensitive:false
+    },
+    "diagonals": {
+      label:"Diagonal Branches (D1, D2)", group:"lad", system:"lad",
+      course:"Branch off the LAD at an angle and run across the anterior and anterolateral surface of the left ventricle toward the obtuse margin.",
+      supplies:"Anterior and anterolateral left ventricular free wall.",
+      ecg:"ST elevation in V3–V6, and sometimes I, aVL if a large diagonal is involved.",
+      clinical:"Isolated diagonal occlusion is usually better tolerated than proximal LAD occlusion, but a large first diagonal can still produce a sizable anterolateral infarct with meaningful hemodynamic impact.",
+      alert:null, alertText:"", leads:"V3–V6",
+      territory:["anterior"], marker:null, domSensitive:false
+    },
+    "lad-distal": {
+      label:"LAD (distal) / Apical Branches", group:"lad", system:"lad",
+      course:"The terminal LAD approaches the apex; in a majority of hearts it wraps onto the inferior apical wall (a “wraparound” LAD).",
+      supplies:"The cardiac apex and, when wraparound, a small portion of the inferior apical wall.",
+      ecg:"ST elevation confined mainly to V3–V4, a relatively small territory.",
+      clinical:"Distal occlusions are generally the smallest and best-tolerated LAD infarcts, but apical involvement raises the risk of apical thrombus and, later, ventricular aneurysm.",
+      alert:null, alertText:"", leads:"V3–V4",
+      territory:["anterior"], marker:null, domSensitive:false
+    },
+    "lcx-prox": {
+      label:"Left Circumflex Artery (proximal)", group:"lcx", system:"lcx",
+      course:"Arises from the left main and travels in the left atrioventricular groove, curving around the obtuse margin of the heart.",
+      supplies:"Lateral LV wall via obtuse marginal branches; in a left-dominant or co-dominant circulation it continues on to help supply the inferior and posterior walls as well.",
+      ecg:"ST elevation in I, aVL, V5–V6 — sometimes called an “ECG-silent” territory because the standard 12-lead can under-detect circumflex occlusion.",
+      clinical:"In roughly 40% of people the circumflex, not the RCA, supplies the SA node, so circumflex ischemia can also cause sinus bradycardia or sinus arrest.",
+      alert:null, alertText:"", leads:"I, aVL, V5–V6",
+      territory:["lateral"], marker:null, domSensitive:false, domExtra:"inferoposterior", domExtraWhen:function(dom){ return dom!=="right"; }
+    },
+    "marginals": {
+      label:"Obtuse Marginal Branches (OM1, OM2)", group:"lcx", system:"lcx",
+      course:"Branch from the circumflex and run over the obtuse margin onto the true lateral wall of the left ventricle.",
+      supplies:"Lateral left ventricular free wall.",
+      ecg:"ST elevation in I, aVL, V5–V6.",
+      clinical:"The anterolateral papillary muscle receives dual supply from an obtuse marginal branch and a diagonal branch of the LAD, so it rarely ruptures even with a large lateral infarct — unlike its posteromedial counterpart.",
+      alert:null, alertText:"", leads:"I, aVL, V5–V6",
+      territory:["lateral"], marker:null, domSensitive:false
+    },
+    "la-circ": {
+      label:"Left Atrial Circumflex Branch", group:"lcx", system:"lcx",
+      course:"A small branch off the proximal circumflex supplying the left atrium.",
+      supplies:"Left atrial myocardium — not part of the ventricular infarct territories mapped on this diagram.",
+      ecg:"No distinct ST territory; watch for atrial arrhythmias rather than ST changes.",
+      clinical:"Not a source of ventricular infarction, but ischemia here has been implicated in new-onset perioperative atrial fibrillation.",
+      alert:null, alertText:"", leads:"no ST territory",
+      territory:[], marker:"la-atrium", domSensitive:false
+    },
+    "rca-prox": {
+      label:"RCA (proximal)", group:"rca", system:"rca",
+      course:"Arises from the right aortic sinus and runs in the right atrioventricular groove, first passing anterior to the right ventricular outflow tract.",
+      supplies:"Right ventricular free wall, and — when it continues to the crux as the dominant vessel — the inferior/posterior LV wall and AV node beyond.",
+      ecg:"ST elevation in II, III, aVF (III > II); ST elevation in V1 and V4R suggests right ventricular involvement.",
+      clinical:"Occlusion proximal to the right ventricular branches causes right ventricular infarction, which is exquisitely preload-dependent: avoid nitrates, avoid excessive positive-pressure ventilation and PEEP, and treat hypotension with volume rather than diuretics. This is one of the highest-yield anesthesia teaching points in coronary anatomy.",
+      alert:"danger", alertText:"RV infarct — preload-dependent, avoid nitrates/excess PEEP", leads:"II, III, aVF",
+      territory:["rv"], marker:null, domSensitive:false, domExtra:"inferoposterior", domExtraWhen:function(dom){ return dom!=="left"; }
+    },
+    "conus": {
+      label:"Conus Branch", group:"rca", system:"rca",
+      course:"Often the very first RCA branch (sometimes from its own separate ostium), running anteriorly over the right ventricular outflow tract.",
+      supplies:"A small area of the right ventricular outflow tract.",
+      ecg:"No distinct ECG territory — too small to produce isolated changes.",
+      clinical:"Can form collateral connections to the LAD (the “ring of Vieussens”); these collaterals may partially protect the anterior wall if the LAD occludes gradually.",
+      alert:null, alertText:"", leads:"no ST territory",
+      territory:["rv"], marker:null, domSensitive:false
+    },
+    "sa-nodal": {
+      label:"SA Nodal Artery", group:"rca", system:"rca",
+      course:"Arises from the proximal RCA in roughly 55–60% of people (from the circumflex in the rest) and ascends to the sinoatrial node.",
+      supplies:"Sinoatrial node.",
+      ecg:"No infarct territory — watch the rhythm, not the ST segments.",
+      clinical:"Ischemia here produces sinus bradycardia, sinus arrest, or sinus node dysfunction rather than a myocardial infarction pattern. Common in inferior MI and can compound RCA-related bradyarrhythmias intraoperatively.",
+      alert:"warn", alertText:"Sinus node — bradycardia / sinus arrest risk", leads:"no ST territory",
+      territory:[], marker:"sa-node", domSensitive:false
+    },
+    "acute-marginal": {
+      label:"Acute Marginal Branches (RV branches)", group:"rca", system:"rca",
+      course:"Branch from the mid RCA and run along the acute margin onto the anterior right ventricular free wall.",
+      supplies:"Right ventricular free wall.",
+      ecg:"ST elevation in V1, V4R.",
+      clinical:"Contributes to right ventricular infarction physiology alongside proximal RCA occlusion — the same preload-dependent hemodynamics apply.",
+      alert:"warn", alertText:"RV free wall", leads:"V1, V4R",
+      territory:["rv"], marker:null, domSensitive:false
+    },
+    "av-nodal": {
+      label:"AV Nodal Artery", group:"rca", system:"rca",
+      course:"Arises at the “crux” of the heart — the U-turn point where the dominant coronary artery gives off the posterior descending artery — and ascends directly to the AV node.",
+      supplies:"Atrioventricular node.",
+      ecg:"No infarct territory — watch for PR prolongation and AV block on the rhythm strip.",
+      clinical:"The most common cause of transient AV block during inferior MI. Usually resolves with reperfusion, but keep atropine and pacing available — a frequently tested and clinically relevant anesthesia scenario.",
+      alert:"warn", alertText:"AV block risk", leads:"no ST territory",
+      territory:[], marker:"av-node", domSensitive:true
+    },
+    "pda": {
+      label:"Posterior Descending Artery (PDA)", group:"rca", system:"rca",
+      course:"The “U-turn” branch at the crux, running forward in the posterior interventricular groove toward the apex.",
+      supplies:"Inferior wall and posterior third of the interventricular septum.",
+      ecg:"ST elevation in II, III, aVF, with reciprocal depression in I, aVL.",
+      clinical:"Inferior MI from PDA occlusion carries meaningful risk of AV block and, when the RCA is proximally involved, right ventricular infarction as well — both very anesthesia-relevant. Its dominance-dependent origin is shown by the dominance toggle above.",
+      alert:"warn", alertText:"Inferior wall — AV block risk", leads:"II, III, aVF",
+      territory:["inferoposterior"], marker:null, domSensitive:true
+    },
+    "plb": {
+      label:"Posterolateral Branches (PLB)", group:"rca", system:"rca",
+      course:"Branch from the distal dominant vessel near the crux and run along the posterior left ventricular wall.",
+      supplies:"Posterolateral left ventricular wall.",
+      ecg:"ST elevation in II, III, aVF and sometimes V5–V6.",
+      clinical:"The posteromedial papillary muscle usually has single-vessel supply from this territory (unlike the dual-supplied anterolateral papillary muscle), making it the classic site of papillary muscle rupture after an inferior MI — presenting as sudden severe mitral regurgitation and flash pulmonary edema, often days after the initial infarct.",
+      alert:"danger", alertText:"Papillary muscle rupture risk (single-vessel supply)", leads:"II, III, aVF, V5–V6",
+      territory:["inferoposterior"], marker:null, domSensitive:true, domCoOverride:"lcx"
+    }
+  };
+
+  var GROUP_ORDER = ["lm","lad","lcx","rca"];
+  var GROUP_TITLES = { lm:"Left Main", lad:"LAD System", lcx:"Circumflex System", rca:"RCA System" };
+
+  var els = {
+    legend: document.getElementById("legend"),
+    clearBtn: document.getElementById("clear-btn"),
+    domSeg: document.getElementById("dom-seg"),
+    domNote: document.getElementById("dom-note"),
+    infoPanel: document.getElementById("info-panel"),
+    svg: document.getElementById("heart")
+  };
+
+  var selectedId = null;
+  var dominance = "right";
+
+  // ---- build legend ----
+  var byGroup = {};
+  Object.keys(VESSELS).forEach(function(id){
+    var g = VESSELS[id].group;
+    (byGroup[g] = byGroup[g] || []).push(id);
+  });
+  GROUP_ORDER.forEach(function(g){
+    if(!byGroup[g]) return;
+    var wrap = document.createElement("div");
+    wrap.className = "legend-group";
+    var title = document.createElement("div");
+    title.className = "legend-group-title";
+    title.innerHTML = '<span class="swatch" style="background:var(--' + g + ')"></span>' + GROUP_TITLES[g];
+    wrap.appendChild(title);
+    byGroup[g].forEach(function(id){
+      var v = VESSELS[id];
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vessel-btn";
+      btn.setAttribute("data-id", id);
+      var alertMark = v.alert ? '<span class="alert-mark ' + v.alert + '">' + (v.alert === "danger" ? "!!" : "!") + '</span>' : "";
+      btn.innerHTML = '<span class="dot" style="background:var(--' + v.system + ')"></span><span>' + v.label + '</span>' + alertMark;
+      btn.addEventListener("click", function(){ selectVessel(id); });
+      wrap.appendChild(btn);
+    });
+    els.legend.appendChild(wrap);
+  });
+
+  els.clearBtn.addEventListener("click", function(){ selectVessel(null); });
+
+  // click on SVG paths / node markers too
+  els.svg.querySelectorAll("[data-vessel]").forEach(function(el){
+    el.addEventListener("click", function(){ selectVessel(el.getAttribute("data-vessel")); });
+  });
+
+  Array.prototype.forEach.call(els.domSeg.querySelectorAll("button"), function(btn){
+    btn.addEventListener("click", function(){
+      Array.prototype.forEach.call(els.domSeg.querySelectorAll("button"), function(b){ b.classList.remove("active"); });
+      btn.classList.add("active");
+      dominance = btn.getAttribute("data-dom");
+      render();
+    });
+  });
+
+  function selectVessel(id){
+    selectedId = (id === selectedId) ? null : id;
+    render();
+  }
+
+  function effectiveSystem(v){
+    if(!v.domSensitive) return v.system;
+    if(dominance === "left") return "lcx";
+    if(dominance === "right") return "rca";
+    // co-dominant
+    return v.domCoOverride ? v.domCoOverride : "rca";
+  }
+
+  function activeTerritories(){
+    var set = {};
+    if(selectedId && VESSELS[selectedId]){
+      var v = VESSELS[selectedId];
+      (v.territory || []).forEach(function(t){ set[t] = true; });
+      if(v.domExtra && v.domExtraWhen && v.domExtraWhen(dominance)) set[v.domExtra] = true;
+    }
+    return set;
+  }
+
+  function render(){
+    // dominance note
+    var domText = {
+      right: "The <b>RCA</b> supplies the posterior descending and AV nodal arteries — the most common pattern.",
+      co: "Both the <b>RCA</b> (PDA, AV node) and <b>circumflex</b> (posterolateral branches) contribute to the inferior/posterior wall — a shared, dual supply.",
+      left: "The <b>circumflex</b> supplies the posterior descending and AV nodal arteries instead of the RCA."
+    };
+    els.domNote.innerHTML = domText[dominance];
+
+    // recolor dominance-sensitive vessel paths + legend dots
+    Object.keys(VESSELS).forEach(function(id){
+      var v = VESSELS[id];
+      if(!v.domSensitive) return;
+      var sys = effectiveSystem(v);
+      els.svg.querySelectorAll('[data-vessel="' + id + '"]').forEach(function(el){
+        if(el.tagName.toLowerCase() === "path") el.setAttribute("stroke", "var(--" + sys + ")");
+      });
+      var legendDot = els.legend.querySelector('.vessel-btn[data-id="' + id + '"] .dot');
+      if(legendDot) legendDot.style.background = "var(--" + sys + ")";
+    });
+
+    // vessel path emphasis
+    var somethingSelected = !!selectedId;
+    els.svg.querySelectorAll(".vessel-path").forEach(function(el){
+      var id = el.getAttribute("data-vessel");
+      var isSel = id === selectedId;
+      var baseOpacity = parseFloat(el.getAttribute("data-base-opacity") || el.getAttribute("opacity") || "1");
+      if(!el.getAttribute("data-base-opacity")) el.setAttribute("data-base-opacity", el.getAttribute("opacity") || "1");
+      var base = parseFloat(el.getAttribute("data-base-opacity"));
+      if(!somethingSelected){
+        el.style.opacity = Math.min(base, 0.9);
+        el.style.strokeWidth = "";
+      } else if(isSel){
+        el.style.opacity = 1;
+        el.style.filter = "drop-shadow(0 0 3px rgba(0,0,0,0.25))";
+      } else {
+        el.style.opacity = 0.18;
+        el.style.filter = "none";
+      }
+      if(!isSel) el.style.filter = "none";
+    });
+
+    // node markers
+    ["sa-nodal","av-nodal"].forEach(function(id){
+      var isSel = id === selectedId;
+      var group = els.svg.querySelector('.node-marker[data-vessel="' + id + '"]');
+      if(!group) return;
+      var ring = group.querySelector(".node-ring");
+      var dot = group.querySelector("circle:not(.node-ring)");
+      if(isSel){
+        ring.setAttribute("opacity", "0.6");
+        ring.classList.add("pulse");
+        dot.setAttribute("fill", "var(--ink)");
+      } else {
+        ring.setAttribute("opacity", "0");
+        ring.classList.remove("pulse");
+        dot.setAttribute("fill", "var(--panel)");
+      }
+    });
+
+    // LA atrium marker
+    var laSelected = selectedId === "la-circ";
+    var laMarker = document.getElementById("marker-la");
+    laMarker.setAttribute("stroke-width", laSelected ? "5" : "0");
+    laMarker.setAttribute("opacity", laSelected ? "1" : "0");
+
+    // territories
+    var active = activeTerritories();
+    ["t-anterior","t-septal","t-lateral","t-rv","t-inferoposterior"].forEach(function(tid){
+      var el = document.getElementById(tid);
+      var key = tid.replace("t-", "");
+      el.setAttribute("opacity", active[key] ? "0.55" : "0");
+    });
+
+    // legend active state
+    els.legend.querySelectorAll(".vessel-btn").forEach(function(btn){
+      btn.classList.toggle("active", btn.getAttribute("data-id") === selectedId);
+    });
+
+    // info panel
+    renderInfo();
+  }
+
+  function renderInfo(){
+    if(!selectedId || !VESSELS[selectedId]){
+      els.infoPanel.innerHTML = '<div class="empty-state">Select an artery or branch from the list, or click directly on the diagram, to see its anatomy and clinical relevance.</div>';
+      return;
+    }
+    var v = VESSELS[selectedId];
+    var sys = effectiveSystem(v);
+    var alertChip = v.alert ? '<span class="chip alert-' + v.alert + '">' + v.alertText + '</span>' : "";
+    var html = '';
+    html += '<div class="note-head"><span class="vesselname">' + v.label + '</span></div>';
+    html += '<div class="chips"><span class="chip sys" style="background:var(--' + sys + ')">' + SYS_LABEL[sys] + '</span><span class="chip">ECG: ' + v.leads + '</span>' + alertChip + '</div>';
+    html += '<h3>Course</h3><p>' + v.course + '</p>';
+    html += '<h3>Supplies</h3><p>' + v.supplies + '</p>';
+    html += '<h3>ECG correlate</h3><p>' + v.ecg + '</p>';
+    html += '<h3>Anesthesia-relevant clinical note</h3><p>' + v.clinical + '</p>';
+
+    if(v.domSensitive){
+      var domSentence = {
+        right: "With <b>right dominance</b> selected, this vessel is supplied by the <b>RCA</b> — the pattern in roughly 70% of people.",
+        co: "With <b>co-dominance</b> selected, this territory is <b>shared</b> between the RCA and circumflex.",
+        left: "With <b>left dominance</b> selected, this vessel is supplied by the <b>circumflex</b> instead of the RCA — the pattern in roughly 10% of people."
+      };
+      html += '<div class="dom-line">' + domSentence[dominance] + '</div>';
+    }
+    els.infoPanel.innerHTML = html;
+  }
+
+  render();
+})();
+</script>
+
+</body>
+</html>
