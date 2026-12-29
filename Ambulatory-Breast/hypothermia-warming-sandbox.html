@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypothermia &amp; Warming Sandbox</title>
+<link rel="stylesheet" href="assets/sims.css">
+<style>
+  .chartbox{position:relative}
+  canvas#chart{width:100%;height:360px;display:block}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem;margin-top:.8rem}
+  @media (max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--plum-faint);border:1px solid var(--line-soft);border-radius:10px;padding:.55rem .7rem}
+  .stat .n{font-family:var(--mono);font-size:1.35rem;font-weight:700;color:var(--plum)}
+  .stat.bad .n{color:var(--red)} .stat.ok .n{color:var(--green)} .stat.warn .n{color:var(--amber)}
+  .bar{display:grid;grid-template-columns:110px 1fr 48px;align-items:center;gap:.5rem;font-size:.84rem;margin:.3rem 0}
+  .bar .track{height:12px;background:var(--line-soft);border-radius:6px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:6px;transition:width .3s}
+  .legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted);margin-top:.3rem}
+  .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:.3rem;border-radius:2px}
+  .presets{display:flex;gap:.4rem;flex-wrap:wrap}
+  fieldset{border:0;padding:0;margin:0}
+  .sect{border-top:1px solid var(--line-soft);margin-top:.7rem;padding-top:.5rem}
+  ul.cons{margin:.3rem 0 0;padding-left:1.1rem;font-size:.86rem}
+  ul.cons li{margin:.15rem 0}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">NURS 754 · Ambulatory &amp; Breast Surgery</span><h1>Hypothermia &amp; Warming Sandbox</h1></div>
+  <div class="spacer"></div>
+  <div class="seg" id="units"><button data-u="C" class="on">°C</button><button data-u="F">°F</button></div>
+  <a class="home" href="index.html">All simulators</a>
+</header>
+
+<main class="wrap">
+  <p class="intro">Build a case, choose your warming strategy, and watch core temperature through the operation and into the PACU. The faint line shows the same case with <b>no warming at all</b>, so you can see what each intervention buys you. Try to keep the patient at or above 36&nbsp;°C from start to discharge.</p>
+
+  <div class="card" style="margin-bottom:1rem">
+    <div class="label" style="margin-bottom:.4rem">Load a case</div>
+    <div class="presets" id="presets"></div>
+  </div>
+
+  <div class="grid side">
+    <!-- controls -->
+    <div class="card">
+      <h2>Patient &amp; case</h2>
+      <div class="ctl"><label>Age group</label>
+        <select id="age"><option value="adult">Adult (18–64)</option><option value="older">Older adult (≥65)</option><option value="infant">Infant</option></select></div>
+      <div class="grid g2" style="gap:.5rem">
+        <div class="ctl"><label>Sex</label><select id="sex"><option value="F">Female</option><option value="M">Male</option></select></div>
+        <div class="ctl"><label>Body habitus</label><select id="habitus"><option value="lean">Lean</option><option value="avg" selected>Average</option><option value="obese">Obese</option></select></div>
+      </div>
+      <div class="ctl"><label>Anesthetic</label>
+        <select id="anes"><option value="GA">General anesthesia</option><option value="NX">Spinal / epidural (neuraxial)</option><option value="GANX">GA + neuraxial / paravertebral</option><option value="MAC">MAC / moderate sedation</option></select></div>
+      <div class="ctl"><label>Case length <output id="durO"></output></label><input type="range" id="dur" min="15" max="480" step="15" value="180"></div>
+      <div class="ctl"><label>Surgical exposure</label>
+        <select id="expo"><option value="small">Small (lumpectomy, port)</option><option value="mod" selected>Moderate (mastectomy, hernia)</option><option value="large">Large (bilateral / free flap with abdominal donor)</option></select></div>
+      <div class="ctl"><label>OR temperature <output id="ambO"></output></label><input type="range" id="amb" min="16" max="26" step="0.5" value="20"></div>
+
+      <div class="sect"><h3>Before the OR</h3>
+        <div class="ctl"><label>Prewarming (forced air in preop)</label>
+          <select id="prewarm"><option value="0">None</option><option value="15">15 minutes</option><option value="30">30 minutes</option></select></div>
+      </div>
+      <div class="sect"><h3>In the OR</h3>
+        <label class="toggle"><input type="checkbox" id="passive"> Passive insulation (warm blankets, head cover) on non-surgical areas</label>
+        <label class="toggle"><input type="checkbox" id="forced"> Forced-air warming blanket (upper or lower body)</label>
+        <label class="toggle"><input type="checkbox" id="fluids"> Warmed IV fluids</label>
+        <label class="toggle"><input type="checkbox" id="coldirr"> Room-temperature irrigation / skin prep left wet</label>
+      </div>
+      <div class="sect"><h3>In the PACU</h3>
+        <div class="ctl"><select id="pacu"><option value="none">No active measures</option><option value="passive">Warm blankets (passive)</option><option value="forced" selected>Forced-air warming</option></select></div>
+      </div>
+    </div>
+
+    <!-- outputs -->
+    <div>
+      <div class="card chartbox">
+        <h2>Core temperature</h2>
+        <canvas id="chart" aria-label="Core temperature over time"></canvas>
+        <div class="legend">
+          <span><i style="background:var(--plum)"></i>Your plan</span>
+          <span><i style="background:#C9BEDA"></i>Same case, no warming</span>
+          <span><i style="background:var(--red);height:2px"></i>36 °C hypothermia / discharge threshold</span>
+        </div>
+        <div class="stats" id="stats"></div>
+      </div>
+
+      <div class="grid g2" style="margin-top:1rem">
+        <div class="card">
+          <h2>Where the heat goes</h2>
+          <div id="bars"></div>
+          <p class="tiny muted" style="margin-top:.5rem">Usual ranges in the OR: radiation 40–60%, convection 25–50% (more under laminar airflow), evaporation up to 25%, conduction up to 10%. Shares shift with your choices.<span class="cite">Nagelhout, Ch. 55, p. 1285</span></p>
+        </div>
+        <div class="card">
+          <h2>PACU: what the ASPAN pathway says</h2>
+          <div id="aspan"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:1rem">
+        <h2>What this temperature means for this patient</h2>
+        <div id="cons"></div>
+      </div>
+    </div>
+  </div>
+
+  <details class="refs">
+    <summary>Model notes, teaching points &amp; references</summary>
+    <p><b>This is a teaching model, not a validated thermal simulation.</b> It reproduces the classic three-phase pattern of intraoperative hypothermia so students can compare strategies. Absolute numbers are illustrative.</p>
+    <ol>
+      <li><b>Phase 1 – redistribution (first ~60 min):</b> anesthetic-induced vasodilation moves heat from core to periphery. GA lowers core temperature about 1–1.5 °C here; neuraxial blocks do the same below the block. Prewarming raises peripheral heat content and blunts this drop.</li>
+      <li><b>Phase 2 – linear loss:</b> heat loss exceeds metabolic heat production; rate depends on room temperature, exposure, patient size and age, and active warming.</li>
+      <li><b>Phase 3 – plateau (GA):</b> once core temperature reaches the lowered vasoconstriction threshold (~34.5 °C; lower in older adults) the patient vasoconstricts and loss slows. <b>Neuraxial anesthesia blocks vasoconstriction below the level</b>, so the plateau is weak or absent, and the patient may not feel cold.</li>
+      <li>GA depresses the hypothalamic thermoregulatory center (1–3 °C drop); opioids and neuromuscular blockers reduce shivering. Shivering can raise O₂ demand up to 400–500%. Hypothermia also reduces drug metabolism, causes bradydysrhythmias and PVCs, coagulopathy and blood loss, impaired wound healing, surgical-site infection, and longer stays. <i>Nagelhout Ch. 55, pp. 1285–1287.</i></li>
+      <li>High-risk groups: older adults, neonates, intoxicated patients, vasodilators/NSAIDs/phenothiazines, female sex, cold rooms, long surgery, PVD, burns, cold irrigants, GA or regional. Combined strategies (prewarming, warmed fluids, forced air) are most effective; forced air is the most effective treatment. <i>Nagelhout Ch. 55, pp. 1285–1286.</i></li>
+      <li>ASPAN normothermia guideline (Nagelhout Fig. 55.4): measure temperature on PACU admission; normothermic → passive measures with ambient ≥24 °C (75 °F); hypothermic (&lt;36 °C) → forced-air warming (Class I, Level A), reassess every 15 min until normothermic; measure before discharge (&gt;36 °C / 96.8 °F) and teach the patient to stay warm at home.</li>
+      <li>Give IV fluids for procedures &gt;30 min partly because longer cases bring hypothermia. <i>Nagelhout Ch. 42, p. 983.</i></li>
+      <li>Free-flap reconstruction: hypothermia causes vasoconstriction and threatens flap perfusion; keep the patient warm. <i>Jaffe, Schmiesing &amp; Golianu, Anesthesiologist's Manual of Surgical Procedures, 6th ed., Breast Surgery.</i></li>
+    </ol>
+    <p>Nagelhout JJ, Elisha S, Heiner JS. <i>Nurse Anesthesia</i>. 7th ed. Elsevier; 2023. Hooper VD et al. ASPAN evidence-based clinical practice guideline for the promotion of perioperative normothermia. <i>J Perianesth Nurs</i>. 2010;25(6):346-365.</p>
+  </details>
+  <p class="footer">Lincoln Memorial University — Nurse Anesthesia Program · Teaching aid only; not for clinical decision-making.</p>
+</main>
+
+<script src="assets/sims.js"></script>
+<script>
+(function(){
+  var h = Sims.h, $ = Sims.$;
+  var unit = "C";
+  var PRESETS = [
+    {name:"Lumpectomy + SLNB under MAC", v:{age:"adult",sex:"F",habitus:"avg",anes:"MAC",dur:60,expo:"small",amb:20,prewarm:"0",passive:true,forced:false,fluids:false,coldirr:false,pacu:"passive"}},
+    {name:"Mastectomy + expander, GA (3 h)", v:{age:"adult",sex:"F",habitus:"obese",anes:"GA",dur:180,expo:"mod",amb:19,prewarm:"0",passive:false,forced:false,fluids:false,coldirr:true,pacu:"forced"}},
+    {name:"Bilateral DIEP free flap (7 h)", v:{age:"adult",sex:"F",habitus:"avg",anes:"GA",dur:420,expo:"large",amb:20,prewarm:"0",passive:false,forced:false,fluids:false,coldirr:false,pacu:"forced"}},
+    {name:"Older adult, hernia under spinal", v:{age:"older",sex:"M",habitus:"lean",anes:"NX",dur:90,expo:"mod",amb:19,prewarm:"0",passive:false,forced:false,fluids:false,coldirr:false,pacu:"none"}},
+    {name:"Infant inguinal hernia, GA", v:{age:"infant",sex:"M",habitus:"avg",anes:"GA",dur:60,expo:"mod",amb:20,prewarm:"0",passive:false,forced:false,fluids:false,coldirr:false,pacu:"passive"}}
+  ];
+  var ids = ["age","sex","habitus","anes","dur","expo","amb","prewarm","passive","forced","fluids","coldirr","pacu"];
+
+  function read(){
+    var p = {};
+    ids.forEach(function(id){ var el = $("#"+id); p[id] = el.type === "checkbox" ? el.checked : el.value; });
+    p.dur = +p.dur; p.amb = +p.amb; p.prewarm = +p.prewarm;
+    return p;
+  }
+  function load(v){ ids.forEach(function(id){ var el=$("#"+id); if(el.type==="checkbox") el.checked=!!v[id]; else el.value=v[id]; }); update(); }
+
+  // ---- teaching model ----
+  function simulate(p, noWarming){
+    var q = Object.assign({}, p);
+    if (noWarming){ q.prewarm=0; q.passive=false; q.forced=false; q.fluids=false; q.pacu="none"; }
+    var T0 = 36.8;
+    var R = {GA:1.3, NX:0.9, GANX:1.6, MAC:0.35}[q.anes];
+    R *= {lean:1.15, avg:1, obese:0.7}[q.habitus];
+    if (q.age==="infant") R *= 0.6;
+    R *= q.prewarm===30 ? 0.4 : q.prewarm===15 ? 0.65 : 1;
+
+    var loss = 0.55;
+    loss *= 1 + (21 - q.amb) * 0.09;
+    loss *= {small:0.6, mod:1, large:1.45}[q.expo];
+    loss *= {adult:1, older:1.25, infant:2.2}[q.age];
+    loss *= q.sex==="F" ? 1.08 : 1;
+    loss *= {lean:1.2, avg:1, obese:0.85}[q.habitus];
+    loss *= {GA:1, NX:0.9, GANX:1.15, MAC:0.45}[q.anes];
+    if (q.coldirr) loss += 0.25;
+    var offset = 0;
+    if (q.passive) offset += {small:0.2, mod:0.14, large:0.08}[q.expo];
+    if (q.forced) offset += {small:0.85, mod:0.75, large:0.55}[q.expo] * (q.age==="infant" ? 1.4 : 1);
+    if (q.fluids && q.dur > 30) offset += 0.08;
+
+    var thr = {GA:34.6, NX:33.0, GANX:34.4, MAC:35.8}[q.anes] - (q.age==="older" ? 0.6 : 0);
+    var plateauK = {GA:0.15, NX:0.75, GANX:0.5, MAC:0.15}[q.anes];
+
+    var pts = [], lin = 0, T = T0, minT = T0, hypoMin = 0;
+    for (var t=0; t<=q.dur; t++){
+      var redis = R * (1 - Math.exp(-t/18));
+      var rate = loss - offset;                 // °C per hour, positive = cooling
+      if (rate > 0 && T <= thr) rate *= plateauK;
+      if (rate < 0) rate = Math.max(rate, -0.5);
+      if (t>0) lin += rate/60;
+      T = Math.min(37.3, T0 - redis - lin);
+      T = Math.max(30, T);
+      pts.push([t, T]); minT = Math.min(minT, T); if (T < 36) hypoMin++;
+    }
+    var arrival = T;
+    // PACU: 180 min
+    var pr = {none:0.2, passive:0.4, forced:1.0}[q.pacu];
+    if (q.anes==="NX" || q.anes==="GANX") pr *= 0.85;      // residual block impairs vasoconstriction
+    var timeTo36 = arrival >= 36 ? 0 : null;
+    for (var m=1; m<=180; m++){
+      var eff = m < 15 ? pr*0.5 : pr;                        // residual anesthetic early
+      T = Math.min(37.0, T + eff/60);
+      pts.push([q.dur+m, T]); if (T < 36) hypoMin++;
+      if (timeTo36===null && T >= 36) timeTo36 = m;
+    }
+    return {pts:pts, minT:minT, arrival:arrival, timeTo36:timeTo36, hypoMin:hypoMin, dur:q.dur, R:R, loss:loss, offset:offset};
+  }
+
+  function toU(c){ return unit==="C" ? c : c*9/5+32; }
+  function tStr(c,d){ return toU(c).toFixed(d==null?1:d) + (unit==="C"?" °C":" °F"); }
+  function mins(m){ if(m==null) return "> 3 h"; if(m===0) return "on arrival"; var hh=Math.floor(m/60), mm=m%60; return (hh? hh+" h ":"")+mm+" min"; }
+
+  // ---- chart ----
+  function draw(res, base){
+    var cv = $("#chart"), dpr = window.devicePixelRatio||1;
+    var W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = W*dpr; cv.height = H*dpr;
+    var ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+    var L=52, R=14, T=14, B=34;
+    var tmax = res.dur + 180;
+    var lo = Math.min(33, Math.floor(Math.min(res.minT, base.minT) - 0.3)), hi = 37.5;
+    function X(t){ return L + (W-L-R)*t/tmax; }
+    function Y(c){ return T + (H-T-B)*(hi-c)/(hi-lo); }
+    // phases
+    ctx.fillStyle="#F7F4FA"; ctx.fillRect(X(0),T,X(res.dur)-X(0),H-T-B);
+    ctx.fillStyle="#E2F2F3"; ctx.fillRect(X(res.dur),T,X(tmax)-X(res.dur),H-T-B);
+    ctx.font="600 11px "+getComputedStyle(document.body).fontFamily; ctx.fillStyle="#8C8696";
+    ctx.fillText("OPERATING ROOM", X(0)+6, T+14); ctx.fillText("PACU", X(res.dur)+6, T+14);
+    // grid
+    ctx.strokeStyle="#ECE7F1"; ctx.lineWidth=1; ctx.fillStyle="#5E5869"; ctx.font="11px "+getComputedStyle(document.body).fontFamily;
+    for (var c=Math.ceil(lo); c<=hi; c+=0.5){
+      var y=Y(c); ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(W-R,y); ctx.stroke();
+      if (c%1===0) ctx.fillText(toU(c).toFixed(unit==="C"?0:1), 8, y+4);
+    }
+    var step = tmax > 400 ? 60 : 30;
+    for (var t=0; t<=tmax; t+=step){ var x=X(t); ctx.fillText((t<=res.dur? t : "+"+(t-res.dur)), x-8, H-B+16); }
+    ctx.fillText("minutes", W/2-20, H-4);
+    // threshold
+    ctx.strokeStyle="#C0392B"; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(L,Y(36)); ctx.lineTo(W-R,Y(36)); ctx.stroke(); ctx.setLineDash([]);
+    function line(pts, color, w){ ctx.strokeStyle=color; ctx.lineWidth=w; ctx.beginPath(); pts.forEach(function(p,i){ var x=X(p[0]),y=Y(p[1]); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke(); }
+    line(base.pts, "#C9BEDA", 2);
+    line(res.pts, "#35204F", 3);
+  }
+
+  function stat(label, val, cls){ return h("div",{class:"stat "+(cls||"")}, h("div",{class:"label"},label), h("div",{class:"n"},val)); }
+
+  function update(){
+    $("#durO").textContent = (function(m){var hh=Math.floor(m/60),mm=m%60;return (hh?hh+" h ":"")+(mm?mm+" min":"");})(+$("#dur").value);
+    $("#ambO").textContent = tStr(+$("#amb").value);
+    var p = read(), res = simulate(p,false), base = simulate(p,true);
+    draw(res, base);
+
+    var st = Sims.clear($("#stats"));
+    st.appendChild(stat("Lowest in OR", tStr(res.minT), res.minT<35?"bad":res.minT<36?"warn":"ok"));
+    st.appendChild(stat("PACU arrival", tStr(res.arrival), res.arrival<35?"bad":res.arrival<36?"warn":"ok"));
+    st.appendChild(stat("Time to ≥36 °C in PACU", mins(res.timeTo36), res.timeTo36==null||res.timeTo36>60?"bad":res.timeTo36>0?"warn":"ok"));
+    st.appendChild(stat("Minutes below 36 °C", res.hypoMin + " min", res.hypoMin>60?"bad":res.hypoMin>0?"warn":"ok"));
+
+    // heat-loss shares
+    var rad = 50*(1 + (21-p.amb)*0.03), conv = 30*(1+(21-p.amb)*0.03), cond = 5, evap = 15;
+    if (p.expo==="large") evap += 10; if (p.expo==="small") evap -= 6;
+    if (p.coldirr){ cond += 5; evap += 6; }
+    if (p.forced){ conv *= 0.55; rad *= 0.7; }
+    if (p.passive){ rad *= 0.85; conv *= 0.9; }
+    if (p.fluids) cond *= 0.8;
+    var tot = rad+conv+cond+evap, bars = Sims.clear($("#bars"));
+    [["Radiation",rad,"var(--plum)"],["Convection",conv,"var(--teal)"],["Evaporation",evap,"var(--rose)"],["Conduction",cond,"var(--amber)"]].forEach(function(b){
+      var pct = Math.round(100*b[1]/tot);
+      bars.appendChild(h("div",{class:"bar"}, h("span",null,b[0]), h("div",{class:"track"}, h("div",{class:"fill",style:"width:"+pct+"%;background:"+b[2]})), h("b",{class:"tiny"},pct+"%")));
+    });
+    var netRate = res.loss - res.offset;
+    bars.appendChild(h("p",{class:"small",style:"margin:.5rem 0 0"}, "Net phase-2 balance: ",
+      h("b",null, netRate>0 ? "losing ≈"+(unit==="C"?netRate.toFixed(2)+" °C":(netRate*1.8).toFixed(2)+" °F")+"/h" : "gaining heat"),
+      " · Phase-1 redistribution drop ≈ ", h("b",null,(unit==="C"?res.R.toFixed(1)+" °C":(res.R*1.8).toFixed(1)+" °F"))));
+
+    // ASPAN
+    var a = Sims.clear($("#aspan"));
+    if (res.arrival >= 36){
+      a.appendChild(Sims.callout("ok","Normothermic on arrival ("+tStr(res.arrival)+").","Passive warming measures; keep the room at least 24 °C (75 °F). Recheck temperature before discharge.","Nagelhout Fig. 55.4 (ASPAN normothermia guideline)"));
+    } else {
+      a.appendChild(Sims.callout("bad","Hypothermic on arrival ("+tStr(res.arrival)+").","Forced-air warming is the Class I, Level A recommendation. Reassess temperature every 15 minutes until normothermic, then measure again before discharge.","Nagelhout Fig. 55.4 (ASPAN normothermia guideline)"));
+      if (p.pacu !== "forced") a.appendChild(h("div",{style:"margin-top:.5rem"}, Sims.callout("warn","Your PACU choice falls short of the guideline.","Switch PACU warming to forced air and see how much sooner this patient meets the discharge temperature.")));
+    }
+    a.appendChild(h("p",{class:"small",style:"margin:.6rem 0 0"}, "Discharge requires normal temperature (>36 °C / 96.8 °F) and resolved shivering. Teach the patient and caregiver to stay warm at home: warm drinks, blankets, socks, warm room.", h("span",{class:"cite"},"Nagelhout Ch. 55, pp. 1286, 1290 (Fig. 55.4; discharge criteria)")));
+
+    // consequences
+    var cons = Sims.clear($("#cons")), list = [];
+    var lowT = Math.min(res.minT, res.arrival);
+    if (lowT >= 36){
+      cons.appendChild(Sims.callout("ok","Normothermic throughout.","Nice work. Notice which single intervention made the biggest difference by toggling them one at a time."));
+    } else {
+      list.push("Prolonged emergence and recovery; delayed PACU discharge");
+      list.push("Shivering on emergence, raising O₂ consumption up to 400–500% (dangerous with limited cardiac reserve)");
+      list.push("Reduced drug metabolism, including prolonged neuromuscular blockade and opioid effect");
+      list.push("Bradydysrhythmias and PVCs; catecholamine surge and hypertension");
+      list.push("Coagulopathy and increased blood loss");
+      list.push("Impaired wound healing and higher surgical-site infection risk; longer length of stay");
+      if (p.expo==="large" && p.dur>=300) list.push("<b>Free flap:</b> vasoconstriction reduces flap perfusion; hypothermia is one of the modifiable threats to flap survival");
+      if (p.age==="infant") list.push("<b>Infant:</b> large surface-area-to-weight ratio and immature thermoregulation; nonshivering thermogenesis raises O₂ demand");
+      if (p.anes==="NX"||p.anes==="GANX") list.push("<b>Neuraxial:</b> vasoconstriction and shivering are blocked below the level, so the patient may feel comfortable while core temperature keeps falling");
+      if (p.age==="older") list.push("<b>Older adult:</b> lower vasoconstriction threshold and less cardiac reserve to handle shivering");
+      cons.appendChild(Sims.callout(lowT<35?"bad":"warn", "Lowest temperature "+tStr(lowT)+".", h("ul",{class:"cons", html:list.map(function(x){return "<li>"+x+"</li>";}).join("")}), "Nagelhout Ch. 55, pp. 1285–1287"));
+    }
+  }
+
+  // wire up
+  var pre = $("#presets");
+  PRESETS.forEach(function(pr){ pre.appendChild(h("button",{class:"btn sm",onclick:function(){load(pr.v);}}, pr.name)); });
+  ids.forEach(function(id){ $("#"+id).addEventListener("input", update); $("#"+id).addEventListener("change", update); });
+  Sims.$all("#units button").forEach(function(b){ b.addEventListener("click", function(){
+    Sims.$all("#units button").forEach(function(x){x.classList.remove("on");}); b.classList.add("on"); unit=b.dataset.u; update(); }); });
+  window.addEventListener("resize", update);
+  load(PRESETS[1].v);
+})();
+</script>
+</body>
+</html>

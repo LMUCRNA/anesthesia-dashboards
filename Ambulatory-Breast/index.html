@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ambulatory &amp; Breast Surgery Simulators</title>
+<link rel="stylesheet" href="assets/sims.css">
+<style>
+  .hero{background:var(--plum);color:#fff;border-radius:16px;padding:1.6rem 1.8rem;margin-bottom:1.2rem}
+  .hero h2{font-size:1.6rem;color:#fff}
+  .hero p{opacity:.88;max-width:52rem;margin:.5rem 0 0}
+  .sims{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:1rem}
+  a.sim{display:flex;flex-direction:column;text-decoration:none;color:inherit;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:1.1rem 1.2rem;transition:border-color .15s,transform .1s}
+  a.sim:hover{border-color:var(--plum);transform:translateY(-2px)}
+  a.sim .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:.6rem}
+  a.sim h3{font-size:1.05rem;color:var(--plum);margin-bottom:.3rem}
+  a.sim p{font-size:.88rem;color:var(--muted);margin:0 0 .6rem;flex:1}
+  a.sim .meta{display:flex;gap:.35rem;flex-wrap:wrap}
+  .how{margin-top:1.4rem}
+  .how ul{margin:.3rem 0;padding-left:1.1rem;font-size:.9rem}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">Lincoln Memorial University — Nurse Anesthesia Program</span><h1>NURS 754 Teaching Simulators</h1></div>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <h2>Ambulatory &amp; Breast Surgery</h2>
+    <p>Six interactive simulators for the Ambulatory Surgery / Breast Surgery module. Each one runs in any browser with no sign-in and saves nothing about the student. Content is referenced to Nagelhout's <i>Nurse Anesthesia</i> (7th ed.), Jaffe's <i>Anesthesiologist's Manual of Surgical Procedures</i> (6th ed.), the AANA, and current consensus guidelines.</p>
+  </div>
+
+  <div class="sims">
+    <a class="sim" href="patient-journey.html">
+      <div class="ic" style="background:var(--plum-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#35204F" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+      <h3>The Full Patient Journey</h3>
+      <p>The opening-case patient from preanesthesia clinic to the next-morning phone call. STOP-Bang, GLP-1 agonists, dye choice with an SSRI, blocks, PONV, Aldrete, PADSS — every decision carries forward to the outcome.</p>
+      <div class="meta"><span class="pill">25–35 min</span><span class="pill info">Branching case</span><span class="pill ok">Objectives: selection, OSA, PONV, discharge, breast</span></div>
+    </a>
+    <a class="sim" href="cancellation-desk.html">
+      <div class="ic" style="background:var(--amber-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B5680A" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></div>
+      <h3>Day-of-Surgery Cancellation Desk</h3>
+      <p>Sixteen rapid-fire charts at 0600: creamer in the coffee, a GLP-1 dose escalation, a runny nose, a positive hCG, a former preemie, no ride home. Proceed, modify, move later, or postpone?</p>
+      <div class="meta"><span class="pill">15–20 min</span><span class="pill info">Rapid decisions · rush mode</span><span class="pill ok">Preop evaluation &amp; fasting</span></div>
+    </a>
+    <a class="sim" href="emergence-vs-delayed-awakening.html">
+      <div class="ic" style="background:var(--teal-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0E7C86" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+      <h3>Emergence Delirium vs Delayed Awakening</h3>
+      <p>Six PACU bays: pediatric delirium with and without IV access (Fig. 55.2), a combative veteran, residual blockade that looks like delirium, CO₂ narcosis, and hypoglycemia.</p>
+      <div class="meta"><span class="pill">5 min per bay</span><span class="pill info">Branching cases · live monitor</span><span class="pill ok">PACU complications</span></div>
+    </a>
+    <a class="sim" href="hypothermia-warming-sandbox.html">
+      <div class="ic" style="background:var(--rose-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B8457A" stroke-width="2"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg></div>
+      <h3>Hypothermia &amp; Warming Sandbox</h3>
+      <p>Build a case and a warming plan, then watch core temperature through redistribution, linear loss, and plateau into the PACU. Compare against no warming and follow the ASPAN pathway.</p>
+      <div class="meta"><span class="pill">10 min</span><span class="pill info">Sandbox · presets</span><span class="pill ok">Hypothermia &amp; PACU</span></div>
+    </a>
+    <a class="sim" href="breast-positioning-check.html">
+      <div class="ic" style="background:var(--green-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3F8F5D" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg></div>
+      <h3>Breast Surgery Positioning Check</h3>
+      <p>Spot the hazards before incision: arm abduction, the BP cuff and IV on the operative side, the head, eyes, heels — then the "sitting up" check for dressings, including where to measure BP.</p>
+      <div class="meta"><span class="pill">8 min</span><span class="pill info">Find the hazards</span><span class="pill ok">Breast procedures</span></div>
+    </a>
+    <a class="sim" href="office-based-spot-the-gap.html">
+      <div class="ic" style="background:var(--blue-soft)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2E6DA4" stroke-width="2"><path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/></svg></div>
+      <h3>Office-Based Anesthesia: Spot the Gap</h3>
+      <p>Walk a surgeon's office room by room against the AANA minimum elements. Two facilities: GA for augmentation, and sedation for a biopsy (where the MH question is a trap).</p>
+      <div class="meta"><span class="pill">12 min</span><span class="pill info">Inspection</span><span class="pill ok">Office-based standards</span></div>
+    </a>
+  </div>
+
+  <div class="card how">
+    <h2>Using these in the live Zoom session</h2>
+    <ul>
+      <li><b>Screen-share and poll:</b> read the scenario aloud, have students vote in Zoom polls or Wooclap, then click the class choice and discuss the feedback.</li>
+      <li><b>Breakout rooms:</b> send the link, give each room a different bay (PACU) or facility (office-based), and have them report back.</li>
+      <li><b>Patient Journey instructor option:</b> tick "include a delayed isosulfan blue anaphylaxis event" on the start screen for a curveball.</li>
+      <li><b>After class:</b> post the links in the Canvas module for practice. Nothing is graded or stored.</li>
+    </ul>
+    <p class="tiny muted">Teaching aids only — not validated simulations and not for clinical decision-making. Doses are for discussion and should be checked against current references.</p>
+  </div>
+  <p class="footer">Lincoln Memorial University — Nurse Anesthesia Program · Matthew Roberts, DNAP, CRNA</p>
+</main>
+</body>
+</html>

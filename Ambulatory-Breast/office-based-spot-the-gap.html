@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office-Based Anesthesia: Spot the Gap</title>
+<link rel="stylesheet" href="assets/sims.css">
+<style>
+  .grid.g2{align-items:start}
+  .plan{position:sticky;top:80px}
+  .plan svg{width:100%;height:auto;display:block}
+  .room{cursor:pointer}
+  .room rect{fill:#fff;stroke:#C9BEDA;stroke-width:2;transition:fill .15s}
+  .room:hover rect{fill:#F7F4FA}
+  .room.on rect{fill:#EDE7F4;stroke:#35204F;stroke-width:3}
+  .room text{font:600 15px var(--font);fill:#35204F;pointer-events:none}
+  .room .sub{font:500 12px var(--font);fill:#5E5869}
+  .badge circle{fill:#35204F} .badge text{fill:#fff;font:700 12px var(--font)}
+  .badge.done circle{fill:#3F8F5D}
+  .item{border:1px solid var(--line);border-radius:10px;padding:.7rem .8rem;margin:.55rem 0;background:#fff}
+  .item h4{font-size:.92rem;color:var(--plum);margin-bottom:.2rem}
+  .item .obs{font-size:.88rem}
+  .item .acts{display:flex;gap:.4rem;margin-top:.5rem;flex-wrap:wrap}
+  .item .acts .btn.sel-ok{background:var(--green);border-color:var(--green);color:#fff}
+  .item .acts .btn.sel-gap{background:var(--red);border-color:var(--red);color:#fff}
+  .item.right{border-color:var(--green)} .item.wrong{border-color:var(--red)}
+  .scenario{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem}
+  .case{font-size:.9rem}
+  .sumgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem;margin:.6rem 0}
+  .sumgrid .stat{background:var(--plum-faint);border-radius:10px;padding:.5rem .7rem}
+  .sumgrid .n{font-family:var(--mono);font-size:1.4rem;font-weight:700;color:var(--plum)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">NURS 754 · Ambulatory &amp; Breast Surgery</span><h1>Office-Based Anesthesia: Spot the Gap</h1></div>
+  <div class="spacer"></div>
+  <span class="scorechip" id="prog">0 / 0 inspected</span>
+  <a class="home" href="index.html">All simulators</a>
+</header>
+
+<main class="wrap">
+  <p class="intro">You've been asked to provide anesthesia at a surgeon's office. Before you agree, walk the facility. Click each room, read what you find, and mark every item <b>Meets standard</b> or <b>Gap</b>. When you've inspected everything, submit your report. Judge each item against the AANA <i>Minimum Elements for Providing Anesthesia Services in the Office Based Practice Setting</i> and the case you've been booked for.</p>
+
+  <div class="scenario" id="scenarios"></div>
+  <div class="card case" id="caseCard" style="margin-bottom:1rem"></div>
+
+  <div class="grid g2">
+    <div class="card plan">
+      <h2>Floor plan</h2>
+      <svg viewBox="0 0 600 420" id="plan" role="img" aria-label="Office floor plan"></svg>
+      <p class="tiny muted">Badges show items left to inspect in each room.</p>
+    </div>
+    <div class="card">
+      <h2 id="roomTitle">Pick a room</h2>
+      <div id="items"><p class="muted">Click a room on the floor plan to start the walk-through.</p></div>
+      <div style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap">
+        <button class="btn primary" id="submit" disabled>Submit inspection report</button>
+        <button class="btn ghost" id="reset">Start over</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="report" style="margin-top:1rem"></div>
+
+  <details class="refs">
+    <summary>References &amp; teaching notes</summary>
+    <ol>
+      <li>American Association of Nurse Anesthesiology. <i>Office Based Anesthesia</i> (position statement, adopted March 2019), including <i>Minimum Elements for Providing Anesthesia Services in the Office Based Practice Setting</i> and the <i>Anesthesia Equipment and Supplies Checklist</i>. Policies must cover patient selection, monitoring with backup power, adequate trained personnel, complications, emergency drugs and equipment, transfer, infection control, preoperative testing, equipment maintenance, fire and catastrophic events, recovery and discharge, and follow-up.</li>
+      <li>Nagelhout JJ, Elisha S, Heiner JS. <i>Nurse Anesthesia</i>. 7th ed. Elsevier; 2023. Ch. 42 Outpatient Anesthesia: office-based standards (p. 971); MH-susceptible patients and facility preparedness — fully stocked MH cart with a minimum of 36 vials of dantrolene sodium (Ryanodex where available), charcoal filters (p. 974); unacceptable outpatient conditions and the need for a responsible caregiver (p. 976).</li>
+      <li>A full E-cylinder of oxygen holds about 660 L at ~2,000 psi; contents are proportional to pressure, so 300 psi is roughly 100 L — about 10 minutes at 10 L/min.</li>
+      <li>MHAUS recommends that any facility stocking volatile agents or succinylcholine (even only for emergency airway use) keep dantrolene immediately available: 36 vials of 20-mg dantrolene or 3 vials of Ryanodex 250 mg.</li>
+    </ol>
+  </details>
+  <p class="footer">Lincoln Memorial University — Nurse Anesthesia Program · Teaching aid only; not a facility accreditation tool.</p>
+</main>
+
+<script src="assets/sims.js"></script>
+<script>
+(function(){
+  var h = Sims.h, $ = Sims.$;
+  var ROOMS = {
+    admin:{name:"Front office & admin", x:20,y:20,w:270,h:170},
+    preop:{name:"Pre-op / consult", x:310,y:20,w:270,h:170},
+    or:{name:"Procedure room", x:20,y:210,w:330,h:190},
+    pacu:{name:"Recovery", x:370,y:210,w:210,h:190}
+  };
+  var AANA = "AANA Office Based Anesthesia, Minimum Elements checklist (2019)";
+  var SCEN = [
+    { id:"A", title:"Breast augmentation under GA",
+      blurb:"<b>Bayside Aesthetic Surgery.</b> 38-year-old ASA I woman for bilateral subpectoral breast augmentation. Plan: general anesthesia with an LMA, propofol induction, sevoflurane maintenance; succinylcholine and rocuronium are stocked. Expected duration 2 hours.",
+      items:[
+        {room:"admin",t:"Licensure & accreditation",o:"Accreditation certificate from a national office-surgery accrediting body is framed in the lobby. It expired 3 months ago; the office manager says renewal is \"in process.\"",gap:true,sev:"admin",why:"The CRNA must comply with state and federal rules on licensure, certification, and accreditation of the office practice. A lapsed accreditation is a gap to resolve and document before you work there.",ref:AANA},
+        {room:"admin",t:"Transfer agreement",o:"Signed written transfer agreement with Mercy Regional Medical Center, 6 miles away. Surgeon holds admitting privileges there.",gap:false,why:"A transfer agreement and the surgeon's admitting privileges at the nearest hospital are both on the AANA checklist.",ref:AANA},
+        {room:"admin",t:"Posted emergency numbers",o:"Laminated card by the phone lists 911 and the Mercy Regional ED. No MH hotline number.",gap:true,sev:"admin",why:"Telephone numbers for EMS, the <b>MH hotline</b>, and the nearby hospital should be accessible and posted. You'll be giving sevoflurane and have succinylcholine in the room.",ref:AANA},
+        {room:"admin",t:"Controlled-substance handling",o:"Fentanyl and midazolam in a locked box with a count sheet. Asked about waste, the surgical assistant says leftover fentanyl \"goes down the sink\" — no witness, no written waste policy.",gap:true,sev:"admin",why:"Pharmaceutical accountability requires a lock box, DEA 222 forms, count sheets, a <b>waste policy</b>, and an expiration policy.",ref:AANA},
+        {room:"admin",t:"Policy binder",o:"Current binder: NPO, patient selection, discharge criteria, case cancellation, ACLS algorithms, MH protocol, latex allergy, fire, evacuation, active shooter, adverse-event reporting.",gap:false,why:"These are the policies the AANA checklist requires.",ref:AANA},
+        {room:"preop",t:"Patient selection",o:"Screening form uses ASA class and STOP-Bang; ASA III–IV and high STOP-Bang patients are booked at the hospital instead. Today's patient: ASA I, STOP-Bang 1.",gap:false,why:"A written patient-selection policy is required, and this patient is an appropriate office candidate.",ref:AANA+"; Nagelhout Ch. 42, p. 976"},
+        {room:"preop",t:"Consent",o:"Separate anesthesia consent form reviewed and signed by the patient with the CRNA; risks, alternatives, and questions documented.",gap:false,why:"Consent forms are part of the record-keeping elements.",ref:AANA},
+        {room:"or",t:"Oxygen supply",o:"Pipeline O₂ from the building manifold. The backup E-cylinder on the anesthesia machine reads <b>300 psi</b>; no spare cylinder in the room.",gap:true,sev:"critical",why:"You need a minimum of two oxygen sources with regulators. At 300 psi an E-cylinder holds roughly 100 L — about 10 minutes at 10 L/min. That's not a real backup if the pipeline fails.",ref:AANA},
+        {room:"or",t:"Anesthesia machine",o:"Leak test done this morning and logged. O₂ analyzer calibrated; vaporizer exclusion interlock present; audible alarms working.",gap:false,why:"Matches the GA portion of the AANA equipment checklist.",ref:AANA},
+        {room:"or",t:"Monitors",o:"Pulse oximetry, 5-lead ECG, NIBP, and a temperature probe. The capnography module is installed but there are <b>no sampling lines</b> in stock.",gap:true,sev:"critical",why:"End-tidal CO₂ monitoring is required when administering general anesthesia. Without sampling lines you have no capnography.",ref:AANA},
+        {room:"or",t:"Backup power",o:"Machine and monitors are on a UPS battery; building generator is tested monthly and the log is current.",gap:false,why:"Monitoring equipment with a backup electrical source is a required element.",ref:AANA},
+        {room:"or",t:"Suction",o:"Wall suction tested this morning; Yankauer and suction catheters on the anesthesia cart.",gap:false,why:"Suction machine, tubing, catheters, and Yankauer are required.",ref:AANA},
+        {room:"or",t:"Airway equipment",o:"Laryngoscopes, adult ETTs, LMAs, oral and nasal airways, bag-valve mask. No cricothyrotomy kit, bougie, or video laryngoscope.",gap:true,sev:"critical",why:"Difficult/emergency airway equipment (LMA, light wand or similar, <b>cricothyrotomy kit</b>) must be available. A cannot-intubate, cannot-oxygenate event far from a hospital needs a rescue plan.",ref:AANA},
+        {room:"or",t:"Neuromuscular monitoring",o:"Quantitative twitch monitor on the cart; sugammadex and neostigmine stocked.",gap:false,why:"A peripheral nerve stimulator is required when NMBs are given.",ref:AANA},
+        {room:"pacu",t:"Defibrillator & crash cart",o:"Defibrillator and crash cart in recovery. Daily check log last signed 9 days ago; the defibrillator's battery indicator shows <b>low</b>.",gap:true,sev:"critical",why:"A <b>charged</b> defibrillator is required, and equipment checks belong in the log book before each anesthetic.",ref:AANA},
+        {room:"pacu",t:"Malignant hyperthermia supplies",o:"MH cart with <b>12 vials</b> of dantrolene (20 mg), sterile water, cold saline, and a printed MH protocol.",gap:true,sev:"critical",why:"With sevoflurane and succinylcholine on site, you need drugs and equipment to treat MH. Nagelhout specifies a fully stocked MH cart with <b>a minimum of 36 vials</b> of dantrolene (or Ryanodex). Twelve vials (240 mg) barely cover a single 2.5 mg/kg dose for a 90-kg patient and leave nothing for the repeat doses MH often needs (cumulative doses of 10 mg/kg or more).",ref:"Nagelhout Ch. 42, p. 974; "+AANA},
+        {room:"pacu",t:"Emergency drugs",o:"Atropine, ephedrine, lidocaine, and naloxone in date. The <b>epinephrine</b> vials expired last month.",gap:true,sev:"critical",why:"Emergency resuscitation medications at minimum per ACLS/PALS must be present and usable; the checklist lists atropine, epinephrine, ephedrine, and lidocaine, and requires an expiration policy.",ref:AANA},
+        {room:"pacu",t:"Recovery staffing",o:"One ACLS-certified RN dedicated to recovery; the surgeon stays on site until the patient is discharged.",gap:false,why:"Adequate trained personnel for recovery, with ACLS certification for the surgeon, anesthetist, and RN.",ref:AANA},
+        {room:"pacu",t:"Discharge plan",o:"Written discharge criteria. The patient's sister will drive her home and stay overnight; written instructions with 24-hour phone numbers.",gap:false,why:"Recovery and discharge policies plus a responsible adult escort.",ref:AANA+"; Nagelhout Ch. 42, pp. 985–986"}
+      ]},
+    { id:"B", title:"Breast biopsy under moderate sedation",
+      blurb:"<b>Lakeside Breast &amp; General Surgery office.</b> 61-year-old woman for excisional breast biopsy with local infiltration plus moderate sedation (midazolam and fentanyl). No volatile agents in the building. Expected duration 40 minutes.",
+      items:[
+        {room:"admin",t:"Transfer agreement",o:"No written agreement. Office plan for emergencies: \"call 911.\"",gap:true,sev:"admin",why:"A transfer agreement (and an emergency service agreement) is part of the minimum elements. 911 is not a transfer policy.",ref:AANA},
+        {room:"admin",t:"CRNA liability coverage",o:"Your malpractice policy explicitly covers office-based practice in this state.",gap:false,why:"Confirming that your liability insurance covers office anesthesia is one of the first checklist questions.",ref:AANA},
+        {room:"admin",t:"Fire & emergency planning",o:"Fire extinguisher by the door. No written fire response plan; staff can't describe what to do if a fire starts at the surgical site.",gap:true,sev:"admin",why:"Policies must address response to fire and other catastrophic events. Supplemental oxygen near electrocautery during facial/upper-body sedation cases is a classic surgical-fire setup.",ref:AANA},
+        {room:"admin",t:"Infection control",o:"Sharps containers in every room, OSHA bloodborne-pathogen training log current, PPE stocked.",gap:false,why:"Infection control per OSHA and CDC is required.",ref:AANA},
+        {room:"preop",t:"Patient selection",o:"First case today: BMI 44, loud snoring with witnessed apneas, daytime sleepiness, hypertension — STOP-Bang 6, never had a sleep study. The surgeon \"doesn't think it matters for sedation.\"",gap:true,sev:"critical",why:"Previously unevaluated, poorly managed moderate-to-severe OSA with severe obesity is listed as unacceptable for outpatient care, and sedation alone can obstruct the airway. This patient belongs in a hospital setting or needs evaluation first.",ref:"Nagelhout Ch. 42, pp. 975–976; "+AANA},
+        {room:"preop",t:"Escort",o:"The patient plans to take a rideshare home alone; she lives by herself.",gap:true,sev:"critical",why:"A responsible adult must be identified preoperatively; with no caregiver the patient should not be discharged home after sedation. Lack of a responsible person is a standard cancellation policy item.",ref:"Nagelhout Ch. 42, pp. 976, 985"},
+        {room:"or",t:"Ventilation monitoring",o:"Nasal cannula with an integrated CO₂ sampling line connected to the monitor's capnography channel.",gap:false,why:"Monitoring for the presence of exhaled CO₂ is required during moderate or deep sedation.",ref:AANA},
+        {room:"or",t:"Oxygen supply",o:"Wall O₂ plus an E-cylinder at 1,900 psi with a regulator attached.",gap:false,why:"Two oxygen sources with regulators.",ref:AANA},
+        {room:"or",t:"Temperature monitoring",o:"No temperature monitor in the room.",gap:false,why:"A temperature monitor is required when clinically significant changes in body temperature are intended, anticipated, or suspected. A 40-minute biopsy under light sedation doesn't meet that bar, though a thermometer should be obtainable.",ref:AANA},
+        {room:"or",t:"Suction",o:"Portable suction unit by the procedure chair. Battery is dead and there's no outlet within reach.",gap:true,sev:"critical",why:"Working suction is required before any anesthetic, including sedation.",ref:AANA},
+        {room:"or",t:"Reversal agents",o:"Naloxone in stock. No flumazenil anywhere in the office.",gap:true,sev:"critical",why:"You're giving a benzodiazepine; reversal belongs on the emergency drug list (\"other emergency medications as indicated\").",ref:AANA},
+        {room:"or",t:"Backup BP cuff",o:"Spare manual cuff and sphygmomanometer in the drawer.",gap:false,why:"A backup blood pressure cuff is on the equipment checklist.",ref:AANA},
+        {room:"pacu",t:"Malignant hyperthermia",o:"No dantrolene. The emergency airway box contains <b>succinylcholine</b> \"just in case.\"",gap:true,sev:"critical",why:"No volatile agents doesn't settle it: if succinylcholine is stocked, even only for emergency intubation, MH can occur and dantrolene must be immediately available (or remove the succinylcholine and plan an alternative). Nagelhout and MHAUS both tie MH preparedness to trigger availability.",ref:"Nagelhout Ch. 42, p. 974; MHAUS"},
+        {room:"pacu",t:"Defibrillator",o:"AED mounted in recovery; self-test light green; pads in date.",gap:false,why:"A defibrillator is required and this one is ready.",ref:AANA},
+        {room:"pacu",t:"Recovery staffing",o:"After the procedure, the front-desk receptionist (BLS card only) will watch patients in recovery while the RN rooms the next patient.",gap:true,sev:"critical",why:"You need adequate numbers of well-trained personnel for recovery; recovery staffing should be an RN (ACLS for the RN caring for anesthetized patients).",ref:AANA},
+        {room:"pacu",t:"Discharge criteria & follow-up",o:"Written discharge criteria and a next-day phone call procedure, with documentation in the chart.",gap:false,why:"Recovery, discharge, and follow-up procedures are required policies.",ref:AANA}
+      ]}
+  ];
+
+  var cur, answers, room, submitted;
+  function start(s){
+    cur = s; answers = {}; room = null; submitted = false;
+    Sims.$all("#scenarios .btn").forEach(function(b){ b.classList.toggle("primary", b.dataset.id===s.id); });
+    $("#caseCard").innerHTML = '<div class="label">Today\'s booking</div><div style="margin-top:.3rem">'+s.blurb+'</div>';
+    Sims.clear($("#report"));
+    $("#roomTitle").textContent = "Pick a room";
+    Sims.clear($("#items")).appendChild(h("p",{class:"muted"},"Click a room on the floor plan to start the walk-through."));
+    drawPlan(); progress();
+  }
+  function drawPlan(){
+    var svg = $("#plan"); svg.innerHTML = "";
+    var NS="http://www.w3.org/2000/svg";
+    function el(t,a){ var e=document.createElementNS(NS,t); for(var k in a) e.setAttribute(k,a[k]); return e; }
+    Object.keys(ROOMS).forEach(function(k){
+      var r = ROOMS[k], g = el("g",{class:"room"+(room===k?" on":""),tabindex:0,role:"button","aria-label":r.name});
+      g.appendChild(el("rect",{x:r.x,y:r.y,width:r.w,height:r.h,rx:10}));
+      var t = el("text",{x:r.x+14,y:r.y+28}); t.textContent=r.name; g.appendChild(t);
+      var items = cur.items.filter(function(i){return i.room===k;});
+      var left = items.filter(function(i){return answers[cur.items.indexOf(i)]==null;}).length;
+      var s = el("text",{x:r.x+14,y:r.y+48,class:"sub"}); s.textContent = items.length+" items"; g.appendChild(s);
+      // simple icons
+      drawIcon(g,k,r,el);
+      var b = el("g",{class:"badge"+(left===0?" done":"")});
+      b.appendChild(el("circle",{cx:r.x+r.w-22,cy:r.y+22,r:14}));
+      var bt = el("text",{x:r.x+r.w-22,y:r.y+26,"text-anchor":"middle"}); bt.textContent = left===0?"✓":left; b.appendChild(bt);
+      g.appendChild(b);
+      g.addEventListener("click", function(){ pick(k); });
+      g.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(k);} });
+      svg.appendChild(g);
+    });
+  }
+  function drawIcon(g,k,r,el){
+    var cx=r.x+r.w/2, cy=r.y+r.h/2+22, c="#C9BEDA";
+    if(k==="admin"){ g.appendChild(el("rect",{x:cx-50,y:cy-12,width:100,height:34,rx:4,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("rect",{x:cx-30,y:cy-30,width:28,height:20,rx:2,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("circle",{cx:cx+80,cy:cy,r:12,fill:"none",stroke:c,"stroke-width":2})); }
+    if(k==="preop"){ g.appendChild(el("rect",{x:cx-60,y:cy-10,width:120,height:30,rx:12,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("circle",{cx:cx-44,cy:cy+5,r:9,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("rect",{x:cx+75,y:cy-25,width:18,height:40,rx:3,fill:"none",stroke:c,"stroke-width":2})); }
+    if(k==="or"){ g.appendChild(el("rect",{x:cx-70,y:cy-12,width:140,height:34,rx:6,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("circle",{cx:cx,cy:cy-45,r:22,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("rect",{x:cx+95,y:cy-30,width:40,height:60,rx:4,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("rect",{x:cx-130,y:cy-20,width:26,height:50,rx:13,fill:"none",stroke:c,"stroke-width":2})); }
+    if(k==="pacu"){ g.appendChild(el("rect",{x:cx-50,y:cy-5,width:100,height:30,rx:10,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("rect",{x:cx+58,y:cy-40,width:30,height:44,rx:4,fill:"none",stroke:c,"stroke-width":2})); g.appendChild(el("path",{d:"M"+(cx+63)+" "+(cy-18)+" l6 -8 l5 12 l5 -8",fill:"none",stroke:c,"stroke-width":2})); }
+  }
+  function pick(k){
+    room = k; drawPlan();
+    $("#roomTitle").textContent = ROOMS[k].name;
+    var box = Sims.clear($("#items"));
+    cur.items.forEach(function(it, i){
+      if (it.room!==k) return;
+      box.appendChild(renderItem(it,i));
+    });
+  }
+  function renderItem(it, i){
+    var a = answers[i];
+    var cls = "item";
+    if (submitted) cls += (a===it.gap) ? " right" : " wrong";
+    var bOk = h("button",{class:"btn sm"+(a===false?" sel-ok":""),disabled:submitted,onclick:function(){answers[i]=false; pick(room); progress();}},"✓ Meets standard");
+    var bGap = h("button",{class:"btn sm"+(a===true?" sel-gap":""),disabled:submitted,onclick:function(){answers[i]=true; pick(room); progress();}},"⚠ Gap");
+    var node = h("div",{class:cls}, h("h4",null,it.t), h("div",{class:"obs",html:it.o}), h("div",{class:"acts"},bOk,bGap));
+    if (submitted) node.appendChild(h("div",{style:"margin-top:.5rem"}, explain(it, a)));
+    return node;
+  }
+  function explain(it, a){
+    var right = a===it.gap;
+    var head = (right ? "Correct — " : "Not quite — ") + (it.gap ? (it.sev==="critical" ? "critical gap." : "gap to fix and document.") : "this meets the standard.");
+    return Sims.callout(right ? "ok" : "bad", head, it.why, it.ref);
+  }
+  function progress(){
+    var n = Object.keys(answers).length, tot = cur.items.length;
+    $("#prog").textContent = n+" / "+tot+" inspected";
+    $("#submit").disabled = submitted || n < tot;
+  }
+  function submit(){
+    submitted = true; progress(); if (room) pick(room); drawPlan();
+    var right=0, missedCrit=[], falseAlarms=0;
+    cur.items.forEach(function(it,i){ if(answers[i]===it.gap) right++; else if(it.gap && it.sev==="critical") missedCrit.push(it.t); else if(!it.gap) falseAlarms++; });
+    var crit = cur.items.filter(function(i){return i.gap && i.sev==="critical";});
+    var adm = cur.items.filter(function(i){return i.gap && i.sev==="admin";});
+    var rep = Sims.clear($("#report"));
+    var card = h("div",{class:"card"});
+    card.appendChild(h("h2",null,"Inspection report"));
+    card.appendChild(h("div",{class:"sumgrid"},
+      h("div",{class:"stat"},h("div",{class:"label"},"Score"),h("div",{class:"n"},right+" / "+cur.items.length)),
+      h("div",{class:"stat"},h("div",{class:"label"},"Critical gaps missed"),h("div",{class:"n",style:missedCrit.length?"color:var(--red)":""},missedCrit.length)),
+      h("div",{class:"stat"},h("div",{class:"label"},"False alarms"),h("div",{class:"n"},falseAlarms))));
+    card.appendChild(h("h3",null,"Must be fixed before any anesthetic today"));
+    card.appendChild(h("ul",{class:"small"}, crit.map(function(i){return h("li",null,i.t);})));
+    if (adm.length){ card.appendChild(h("h3",null,"Fix and document (administrative / policy)")); card.appendChild(h("ul",{class:"small"}, adm.map(function(i){return h("li",null,i.t);}))); }
+    // final decision
+    card.appendChild(h("h3",null,"Your call: do you provide anesthesia here today?"));
+    var fb = h("div",{class:"fb"});
+    var opts = [
+      {t:"Yes — the gaps are minor and the patient is healthy.", k:"bad", f:"Several gaps are safety-critical. A healthy patient doesn't make a missing rescue pathway acceptable; the office is the place where you have the least backup."},
+      {t:"Not yet — proceed only after every critical gap is corrected and verified, and the case still fits the facility.", k:"best", f:"Right. The CRNA must determine that resources match the planned anesthetic and the patient's condition before starting. Fix, verify, document, then reassess."+(cur.id==="B"?" Here the patient-selection and escort problems may mean this case moves to a hospital or is rescheduled regardless.":"")},
+      {t:"No — refuse to ever work at this office.", k:"ok", f:"Understandable instinct, but most of these gaps are correctable. The professional response is to report the gaps, require correction, and verify before agreeing to work there."}
+    ];
+    var ch = h("div",{class:"choices"});
+    opts.forEach(function(o){ ch.appendChild(h("button",{class:"choice",onclick:function(e){
+      Sims.$all(".choice",ch).forEach(function(b){b.disabled=true;});
+      e.currentTarget.classList.add(o.k);
+      Sims.clear(fb).appendChild(Sims.callout(o.k==="best"?"ok":o.k==="ok"?"warn":"bad", null, o.f, AANA));
+    }}, o.t)); });
+    card.appendChild(ch); card.appendChild(fb);
+    card.appendChild(h("p",{class:"small muted",style:"margin-top:.8rem"},"Click any room again to review the explanation for each item."));
+    rep.appendChild(card);
+    rep.scrollIntoView({behavior:"smooth"});
+  }
+
+  SCEN.forEach(function(s){ $("#scenarios").appendChild(h("button",{class:"btn","data-id":s.id,onclick:function(){start(s);}}, "Facility "+s.id+": "+s.title)); });
+  $("#submit").addEventListener("click", submit);
+  $("#reset").addEventListener("click", function(){ start(cur); });
+  start(SCEN[0]);
+})();
+</script>
+</body>
+</html>

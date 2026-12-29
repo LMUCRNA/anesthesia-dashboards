@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Full Patient Journey: Mastectomy to Morning Call</title>
+<link rel="stylesheet" href="assets/sims.css">
+<style>
+  .journey{display:grid;grid-template-columns:240px minmax(0,1fr) 300px;gap:1rem;align-items:start}
+  @media (max-width:1100px){.journey{grid-template-columns:1fr}}
+  .stages{list-style:none;margin:0;padding:0;position:relative}
+  .stages li{display:flex;gap:.6rem;align-items:center;padding:.45rem .2rem;font-size:.88rem;color:var(--faint)}
+  .stages li .d{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;background:#fff;flex:none}
+  .stages li.on{color:var(--plum);font-weight:700} .stages li.on .d{border-color:var(--plum);background:var(--plum);color:#fff}
+  .stages li.past{color:var(--ink)} .stages li.past .d{border-color:var(--green);background:var(--green);color:#fff}
+  .pt{font-size:.84rem}
+  .pt dt{font-weight:700;color:var(--plum);margin-top:.4rem;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase}
+  .pt dd{margin:0}
+  .scene p{margin:.45rem 0}
+  .flags{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.5rem}
+  .calc{display:grid;gap:.4rem;margin-top:.6rem}
+  .calc .row{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:.6rem;align-items:center;font-size:.88rem;border-bottom:1px solid var(--line-soft);padding:.3rem 0}
+  @media (max-width:600px){.calc .row{grid-template-columns:1fr}}
+  .calc .chk{display:flex;gap:.5rem;align-items:flex-start;font-size:.88rem;padding:.3rem 0;border-bottom:1px solid var(--line-soft);cursor:pointer}
+  .calc .chk input{margin-top:.25rem;accent-color:var(--plum)}
+  .total{font-family:var(--mono);font-weight:700;color:var(--plum);font-size:1.1rem}
+  .outcome{border-radius:12px;padding:.8rem 1rem;margin:.6rem 0}
+  .outcome.good{background:var(--green-soft)} .outcome.bad{background:var(--red-soft)} .outcome.mid{background:var(--amber-soft)}
+  .outcome h4{margin-bottom:.25rem}
+  .start-opts{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:.6rem 0}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">NURS 754 · Ambulatory &amp; Breast Surgery</span><h1>The Full Patient Journey</h1></div>
+  <div class="spacer"></div>
+  <span class="scorechip" id="score">0 pts</span>
+  <a class="home" href="index.html">All simulators</a>
+</header>
+
+<main class="wrap">
+  <div id="intro" class="card">
+    <h2>Meet Carla — the opening case, start to finish</h2>
+    <p>Follow one patient from the preanesthesia clinic to the phone call the morning after surgery. <b>Every decision carries forward.</b> Skip a step in clinic and it shows up in the holding area; load her with opioids and the PACU gets harder; under-treat her PONV risk and she'll tell you about it at 7 a.m. There's no retry — just like real life — and you'll see the consequences in the final debrief.</p>
+    <div class="start-opts">
+      <label class="toggle" style="padding:0"><input type="checkbox" id="optAna"> Instructor option: include a delayed isosulfan blue anaphylaxis event</label>
+    </div>
+    <button class="btn primary" id="go">Start in the preanesthesia clinic →</button>
+  </div>
+
+  <div id="game" class="journey" style="display:none">
+    <div class="card">
+      <h2>Journey</h2>
+      <ul class="stages" id="stages"></ul>
+    </div>
+    <div>
+      <div id="mon"></div>
+      <div class="card" style="margin-top:1rem">
+        <div class="label" id="where"></div>
+        <div class="scene" id="scene"></div>
+        <div id="work"></div>
+        <div class="fb" id="fb"></div>
+        <div style="margin-top:.8rem"><button class="btn primary" id="next" style="display:none">Continue →</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Patient</h2>
+      <dl class="pt">
+        <dt>Patient</dt><dd>Carla B., 52-year-old woman, 104 kg, BMI 38</dd>
+        <dt>Procedure</dt><dd>Left total mastectomy, sentinel lymph node biopsy, subpectoral tissue expander</dd>
+        <dt>History</dt><dd>Hypertension (lisinopril, controlled); loud snoring, daytime fatigue, husband reports pauses in breathing — no sleep study; severe PONV after a hysterectomy 6 years ago; nonsmoker; postmenopausal</dd>
+        <dt>Medications</dt><dd>Semaglutide weekly (same dose for 6 months); sertraline 100 mg daily; lisinopril</dd>
+        <dt>Social</dt><dd>Lives 90 minutes from the surgery center; husband will drive</dd>
+      </dl>
+      <div class="flags" id="flags"></div>
+    </div>
+  </div>
+
+  <div id="debrief" style="display:none"></div>
+
+  <details class="refs">
+    <summary>References</summary>
+    <ol>
+      <li>Nagelhout JJ, Elisha S, Heiner JS. <i>Nurse Anesthesia</i>. 7th ed. Elsevier; 2023. Ch. 42 Outpatient Anesthesia (OSA, SAMBA Box 42.2, p. 975; fasting Table 42.3 and GLP-1 context, pp. 978–979; regional anesthesia, pp. 983–984; postoperative pain and PONV, pp. 984–985; discharge criteria and Box 42.12, pp. 985–986). Ch. 55 Postanesthesia Recovery (OSA in PACU, p. 1276; Aldrete Table 55.5 and PADSS Box 55.11; PONV risk, Apfel Table 55.4, Box 55.9 and Fig. 55.5; serotonin syndrome, p. 1283). Ch. 50 Regional Anesthesia: Pecs I/II and paravertebral blocks. Ch. 14 (methylene blue and serotonin syndrome, p. 213); Ch. 15 p. 243 and Ch. 18 p. 321 (dyes and pulse oximetry).</li>
+      <li>Joshi GP, et al. SAMBA consensus statement on preoperative selection of adult patients with OSA scheduled for ambulatory surgery. <i>Anesth Analg</i>. 2012;115(5):1060-1068.</li>
+      <li>Chung F, et al. STOP-Bang questionnaire: a practical approach to screen for obstructive sleep apnea. <i>Chest</i>. 2016;149(3):631-638.</li>
+      <li>Kindel TL, et al. Multisociety clinical practice guidance for the safe use of GLP-1 receptor agonists in the perioperative period. 2024.</li>
+      <li>Gan TJ, et al. Fourth consensus guidelines for the management of postoperative nausea and vomiting. <i>Anesth Analg</i>. 2020;131(2):411-448.</li>
+      <li>US FDA. Drug Safety Communication: serotonin syndrome with methylene blue in patients taking serotonergic psychiatric medications (2011); serious breathing problems with gabapentinoids in patients with respiratory risk factors (2019).</li>
+      <li>Jaffe RA, Schmiesing CA, Golianu B. <i>Anesthesiologist's Manual of Surgical Procedures</i>. 6th ed. 2019. Breast Surgery (isosulfan blue, SpO₂ artifact and anaphylaxis; "sitting up" for dressings).</li>
+    </ol>
+  </details>
+  <p class="footer">Lincoln Memorial University — Nurse Anesthesia Program · Teaching aid only; doses for discussion.</p>
+</main>
+
+<script src="assets/sims.js"></script>
+<script>
+(function(){
+  var h = Sims.h, $ = Sims.$;
+  var N42="Nagelhout Ch. 42", N55="Nagelhout Ch. 55";
+  var STAGES = ["Preanesthesia clinic","Day of surgery","Operating room","PACU phase I","Phase II & discharge","Next-morning call"];
+  var S, score, log, steps, si, mon;
+
+  function fresh(){ return {
+    osa:null,          // "optimized" | "study" | "ignored"
+    glp1:null,         // "continue" | "hold" | "ignored"
+    dye:null,          // "safe" | "mb" | "stopSSRI"
+    sedation:0,        // sedative/opioid load points
+    block:false, localOnly:false,
+    tiva:false, ponvAgents:0, scop:false,
+    homeAntiemetic:false,
+    gabapentin:false,
+    pacuNausea:false, pacuDesat:false, admitted:false, serotonin:false, ana:false,
+    dischargeOK:true
+  }; }
+
+  // ---------- step definitions ----------
+  function defineSteps(){
+    return [
+    // ===== Stage 0: clinic =====
+    {stage:0, v:{hr:78,bp:"138/84",spo2:96,rr:16,temp:"36.7"}, type:"calc-stopbang",
+     s:"<p>Two weeks before surgery, Carla is in your preanesthesia clinic. Her husband says she snores loudly enough to hear through a closed door and he's seen her stop breathing at night. She's tired most afternoons. Neck circumference 41 cm, BP 138/84 on lisinopril.</p><p><b>Score her STOP-Bang.</b> Check each item that applies.</p>"},
+    {stage:0, v:{hr:78,bp:"138/84",spo2:96,rr:16,temp:"36.7"},
+     s:"<p>STOP-Bang 7 — high probability of moderate-to-severe OSA. Her hypertension is controlled and she has no other cardiopulmonary disease. Her surgeon wants to proceed within 2 weeks for her cancer.</p><p><b>What's your OSA plan?</b></p>",
+     c:[
+      {t:"Treat her as presumed OSA: proceed as an outpatient only with an opioid-sparing plan (regional block, nonopioids), first case of the day, extended PACU observation, and a responsible adult overnight.",q:"best",fx:function(){S.osa="optimized";},
+       f:"This matches SAMBA: presumed OSA with optimized comorbidities can be considered for ambulatory surgery if postoperative pain can be managed predominantly with nonopioid analgesics. Discharge home only if she doesn't have recurrent PACU respiratory events or need potent opioids.",r:N42+", p. 975, Box 42.2"},
+      {t:"Postpone surgery until she has a sleep study and is established on CPAP.",q:"ok",fx:function(){S.osa="study";},
+       f:"Safe, but delaying cancer surgery for a sleep study isn't required when comorbidities are optimized. We'll assume the surgeon pushed back and she's proceeding — and you still need a perioperative OSA plan.",r:N42+", p. 975"},
+      {t:"Proceed with the usual plan — undiagnosed OSA doesn't change outpatient management.",q:"bad",fx:function(){S.osa="ignored";},
+       f:"Presumed OSA raises the risk of difficult airway, postoperative respiratory events, and unplanned admission. It changes the anesthetic and the discharge plan.",r:N42+", p. 975; "+N55+", p. 1276"}
+     ]},
+    {stage:0, v:{hr:78,bp:"138/84",spo2:96,rr:16,temp:"36.7"},
+     s:"<p>She takes semaglutide every Sunday for weight loss; she's been on the same dose for 6 months and has no nausea, vomiting, bloating, or abdominal pain. Surgery is on a Thursday.</p><p><b>What do you tell her about semaglutide?</b></p>",
+     c:[
+      {t:"Keep taking it. Follow standard fasting; call us if she develops GI symptoms, and we'll ask again on the day of surgery. (Consider a 24-hour clear-liquid diet if she's at higher risk.)",q:"best",fx:function(){S.glp1="continue";},
+       f:"The 2024 multisociety guidance says most patients can continue GLP-1 RAs. Higher risk = dose escalation, higher doses, or GI symptoms; she has none. Day-of-surgery symptom screening is the key safety step.",r:"Kindel et al. 2024; "+N42+", pp. 978–979"},
+      {t:"Hold the weekly dose the week before surgery.",q:"ok",fx:function(){S.glp1="hold";},
+       f:"This was the 2023 ASA interim advice and is still used by many centers. It's defensible, but the newer multisociety guidance favors continuing in most patients and focusing on GI symptoms.",r:"Kindel et al. 2024"},
+      {t:"It's a diabetes and weight-loss drug, so it doesn't matter for anesthesia.",q:"bad",fx:function(){S.glp1="ignored";},
+       f:"GLP-1 RAs delay gastric emptying; retained gastric contents have been found despite standard fasting.",r:"Kindel et al. 2024"}
+     ]},
+    {stage:0, v:{hr:78,bp:"138/84",spo2:96,rr:16,temp:"36.7"},
+     s:"<p>The surgeon's booking note says: \"SLNB with <b>methylene blue</b> and Tc-99m.\" Carla takes sertraline 100 mg daily for depression.</p><p><b>What do you do?</b></p>",
+     c:[
+      {t:"Call the surgeon: methylene blue plus an SSRI risks serotonin syndrome, so ask to use isosulfan blue (or technetium alone). Continue her sertraline.",q:"best",fx:function(){S.dye="safe";},
+       f:"Methylene blue is a potent MAO-A inhibitor; the FDA warns against using it with serotonergic psychiatric drugs. Isosulfan blue doesn't carry this risk (though it has its own: SpO₂ artifact and anaphylaxis).",r:"Nagelhout Ch. 14, p. 213; Ch. 55, p. 1283; FDA 2011"},
+      {t:"Stop sertraline 2 weeks before surgery.",q:"bad",fx:function(){S.dye="stopSSRI";},
+       f:"Stopping an SSRI risks discontinuation syndrome and relapse of depression in a patient about to face a cancer operation. Change the dye, not the antidepressant.",r:"FDA 2011"},
+      {t:"No change; the methylene blue dose for SLNB is small.",q:"bad",fx:function(){S.dye="mb";},
+       f:"Serotonin syndrome has been reported with the doses used for lymphatic mapping. You'll meet the consequences later.",r:"Nagelhout Ch. 55, p. 1283"}
+     ]},
+    // ===== Stage 1: day of surgery =====
+    function(){
+      var sym = S.glp1==="ignored";
+      return {stage:1, v:{hr:sym?92:82,bp:"142/86",spo2:95,rr:16,temp:"36.6"},
+       s: sym
+        ? "<p>0600 in pre-op. Carla mentions that her semaglutide dose was <b>doubled</b> 10 days ago (no one asked in clinic) and she's had nausea and bloating since. She had black coffee at 0500 and a light dinner at 1900.</p><p><b>What do you do?</b></p>"
+        : "<p>0600 in pre-op. Carla had black coffee at 0500 and a light dinner at 1900. No nausea, vomiting, bloating, or abdominal pain. Surgery is at 0730.</p><p><b>Is she fasted appropriately?</b></p>",
+       c: sym ? [
+        {t:"Gastric ultrasound. If solids or a large fluid volume are seen, postpone (or proceed only as a full stomach with RSI after discussion with the surgeon).",q:"best",fx:function(){},
+         f:"With escalation and GI symptoms she's higher risk for retained contents. Ultrasound found thick solid contents; the case was delayed to the next day after 24 hours of clear liquids. Lesson: ask about dose changes and symptoms in clinic.",r:"Kindel et al. 2024"},
+        {t:"Proceed; her fasting times meet the ASA guideline.",q:"bad",fx:function(){S.sedation+=0;S.aspiration=true;},
+         f:"Standard fasting isn't reassuring with active GI symptoms during dose escalation.",r:"Kindel et al. 2024"},
+        {t:"Give metoclopramide and proceed with an LMA.",q:"bad",fx:function(){S.aspiration=true;},
+         f:"Prokinetics don't reliably empty a GLP-1-slowed stomach, and an LMA offers no aspiration protection.",r:N42+", pp. 981–983"}
+       ] : [
+        {t:"Yes — black coffee is a clear liquid (2 h), and a light meal needs 6 h. Proceed.",q:"best",fx:function(){},
+         f:"Both intervals are met and she has no GI symptoms on a stable GLP-1 dose.",r:N42+", Table 42.3, p. 979"},
+        {t:"No — she needs to be NPO after midnight for everything.",q:"bad",fx:function(){},
+         f:"\"NPO after midnight\" isn't evidence-based; prolonged fasting causes dehydration, hypoglycemia, and anxiety.",r:N42+", p. 979"},
+        {t:"Yes, but give an antacid and H2 blocker to everyone on a GLP-1 agonist.",q:"ok",fx:function(){},
+         f:"Aspiration prophylaxis isn't recommended for patients without added risk. She's asymptomatic on a stable dose.",r:N42+", p. 981"}
+       ]};
+    },
+    {stage:1, v:{hr:84,bp:"140/86",spo2:95,rr:16,temp:"36.6"},
+     s:"<p>She's anxious but conversational. <b>Choose her premedication.</b></p>",
+     c:[
+      {t:"Acetaminophen 1 g PO and celecoxib 400 mg PO; scopolamine patch behind the ear; reassurance and her husband at the bedside — no benzodiazepine.",q:"best",fx:function(){S.scop=true;S.ponvAgents+=1;},
+       f:"Preemptive nonopioid analgesia lowers pain scores and opioid use. Avoiding sedatives fits her presumed OSA. Scopolamine is appropriate at 52 and adds PONV/PDNV protection.",r:N42+", p. 981; Gan et al. 2020"},
+      {t:"Midazolam 2 mg IV, acetaminophen 1 g, celecoxib 400 mg, and gabapentin 600 mg PO.",q:"ok",fx:function(){S.sedation+=2;S.gabapentin=true;},
+       f:"The nonopioids are good, but stacking a benzodiazepine and a gabapentinoid in a patient with presumed OSA adds respiratory depression risk (FDA 2019 gabapentinoid warning).",r:N42+", p. 975; FDA 2019"},
+      {t:"Midazolam 4 mg IV and oxycodone 10 mg PO for preemptive analgesia.",q:"bad",fx:function(){S.sedation+=4;},
+       f:"Heavy sedative and opioid premedication in presumed OSA is exactly what SAMBA warns against.",r:N42+", p. 975"}
+     ]},
+    {stage:1, v:{hr:82,bp:"138/84",spo2:96,rr:16,temp:"36.6"},
+     s:"<p>The surgeon is happy for you to place a block before induction. <b>What's your regional plan?</b></p>",
+     c:[
+      {t:"Ultrasound-guided Pecs II block (or a T2–T5 paravertebral block) with long-acting local anesthetic, with LAST precautions and a weight-based total dose.",q:"best",fx:function(){S.block=true;},
+       f:"Pecs II covers the pectoral nerves (subpectoral expander) and the lateral cutaneous intercostals and axilla; PVB is an alternative. Regional anesthesia improves pain, cuts opioid use and PONV, and speeds discharge.",r:"Nagelhout Ch. 50; "+N42+", pp. 983–984"},
+      {t:"Skip the block; the surgeon will inject local at closing.",q:"ok",fx:function(){S.localOnly=true;},
+       f:"Infiltration helps, but subpectoral expander pain is deep and muscular; she'll likely need more opioid.",r:N42+", p. 984"},
+      {t:"No regional — plan a hydromorphone PCA-style PACU regimen.",q:"bad",fx:function(){S.sedation+=2;},
+       f:"An opioid-based plan in presumed OSA undercuts the condition you set for discharging her home.",r:N42+", p. 975"}
+     ]},
+    // ===== Stage 2: OR =====
+    {stage:2, v:{hr:80,bp:"128/76",spo2:99,rr:12,etco2:36,temp:"36.4"},
+     s:"<p>In the OR. BMI 38, presumed OSA, a GLP-1 agonist, and a high PONV risk (Apfel 4: female, nonsmoker, history of PONV, postoperative opioids expected → about 80%). <b>Airway and maintenance?</b></p>",
+     c:[
+      {t:"Preoxygenate head-up, ETT, propofol TIVA with remifentanil or minimal fentanyl.",q:"best",fx:function(){S.tiva=true;S.ponvAgents+=1;},
+       f:"An ETT is reasonable with obesity and a GLP-1 agonist. TIVA counts as a PONV-reducing intervention, and short-acting drugs suit OSA.",r:"Gan et al. 2020; "+N42+", pp. 982–983"},
+      {t:"LMA with sevoflurane; spontaneous ventilation.",q:"ok",fx:function(){},
+       f:"An LMA has advantages for ambulatory surgery, but with BMI 38 and a GLP-1 agonist it's less protective, and volatile agents add PONV risk.",r:N42+", p. 983"},
+      {t:"ETT with sevoflurane and 60% nitrous oxide.",q:"bad",fx:function(){S.ponvAgents-=1;},
+       f:"Volatile agents and nitrous oxide both increase PONV in a patient with an 80% baseline risk.",r:N55+", Box 55.9"}
+     ]},
+    function(){
+      if (!S.aspiration) return null;
+      S.admitted = true;
+      return {stage:2, v:{hr:118,bp:"104/62",spo2:86,rr:12,etco2:34,temp:"36.4"}, alarms:{spo2:true,hr:true},
+       s:"<p>During induction, before the airway is secured, you see <b>particulate gastric contents</b> in the oropharynx. After intubation, SpO₂ falls to 86% with rising peak pressures and coarse breath sounds on the right.</p><p><b>Management?</b></p>",
+       c:[
+        {t:"Head down, suction the airway, secure the ETT, suction through the tube before positive pressure if possible, 100% O₂ with PEEP; consider bronchoscopy for particulate matter; discuss cancelling surgery; admit for monitoring.",q:"best",fx:function(){},
+         f:"Pulmonary aspiration management is supportive: clear the airway, oxygenate with PEEP, remove particulate matter. Antibiotics and steroids aren't routine. This was the cost of not screening her GLP-1 symptoms.",r:N42+", pp. 978–979; Kindel et al. 2024"},
+        {t:"Lavage the trachea with saline to neutralize the acid.",q:"bad",fx:function(){},
+         f:"Saline lavage spreads the aspirate and isn't recommended.",r:N42+", p. 979"},
+        {t:"Give prophylactic antibiotics and steroids, then proceed with surgery as planned.",q:"bad",fx:function(){},
+         f:"Neither is routine after aspiration, and she now needs reassessment and likely admission rather than an elective mastectomy.",r:N42+", p. 979"}
+       ]};
+    },
+    {stage:2, v:{hr:76,bp:"118/70",spo2:99,rr:12,etco2:35,temp:"36.3"},
+     s:"<p><b>PONV prophylaxis.</b> Apfel score 4.</p>",
+     c:[
+      {t:"Dexamethasone 4–8 mg after induction plus ondansetron 4 mg at the end of the case (on top of the scopolamine/TIVA you've already chosen, if you did).",q:"best",fx:function(){S.ponvAgents+=2;},
+       f:"High-risk patients get multimodal prophylaxis: at least 3–4 interventions. Note: ondansetron is serotonergic and prolongs QT; it's still appropriate with sertraline, but know it.",r:"Gan et al. 2020; "+N55+", Table 55.4, Fig. 55.5"},
+      {t:"Ondansetron 4 mg at the end — that's the standard.",q:"bad",fx:function(){S.ponvAgents+=1;},
+       f:"One agent is far short of what a ~80% risk calls for.",r:"Gan et al. 2020"},
+      {t:"Save antiemetics for rescue in PACU so you know what works.",q:"bad",fx:function(){},
+       f:"Prophylaxis is far more effective than rescue in high-risk patients; PONV is a leading cause of unplanned admission.",r:N42+", p. 984"}
+     ]},
+    function(){
+      var dye = S.dye==="mb" ? "methylene blue" : "isosulfan blue";
+      return {stage:2, v:{hr:74,bp:"116/70",spo2:91,rr:12,etco2:35,temp:"36.2"}, alarms:{spo2:true},
+       s:"<p>The surgeon injects "+dye+" for sentinel node mapping. Over the next few minutes SpO₂ drifts from 99% to <b>91%</b>. EtCO₂, peak airway pressures, breath sounds, and blood pressure are unchanged.</p><p><b>Most likely explanation and action?</b></p>",
+       c:[
+        {t:"Dye interference with pulse oximetry: confirm everything else is stable; an ABG will show a normal PaO₂ if you need proof.",q:"best",fx:function(){},
+         f:"Blue dyes absorb light near 660 nm and cause a spurious SpO₂ drop that can last minutes to hours. The clue is the isolated SpO₂ change with normal ventilation and hemodynamics.",r:"Nagelhout Ch. 18, p. 321; Ch. 15, p. 243"},
+        {t:"Bronchospasm: deepen the anesthetic and give albuterol.",q:"bad",fx:function(){},
+         f:"Peak pressures and EtCO₂ waveform are unchanged — this isn't bronchospasm.",r:"Nagelhout Ch. 18, p. 321"},
+        {t:"Pneumothorax from the block: call for a chest x-ray.",q:"ok",fx:function(){},
+         f:"Worth keeping on your list after a block, but pneumothorax raises airway pressures and drops BP; neither changed.",r:"Jaffe et al., Breast Surgery"}
+       ]};
+    },
+    function(){
+      if (!$("#optAna").checked) return null;
+      S.ana = true;
+      return {stage:2, v:{hr:128,bp:"68/38",spo2:88,rr:12,etco2:24,temp:"36.2"}, alarms:{hr:true,bp:true,spo2:true},
+       s:"<p>Twenty-five minutes after the dye: BP <b>68/38</b>, HR 128, EtCO₂ falling, peak pressures rising, and blue-tinged hives across the chest and arms.</p><p><b>Action?</b></p>",
+       c:[
+        {t:"Anaphylaxis: call for help, 100% O₂, epinephrine 10–100 mcg IV boluses (infusion if needed), rapid fluids, then H1/H2 blockers and steroids; draw tryptase.",q:"best",fx:function(){S.admitted=true;},
+         f:"Isosulfan blue causes anaphylaxis in roughly 1–2% of patients, often delayed 15–30 minutes. Epinephrine is first-line. She'll be admitted for observation after this.",r:"Jaffe et al., Breast Surgery"},
+        {t:"Phenylephrine 200 mcg and a fluid bolus.",q:"bad",fx:function(){S.admitted=true;},
+         f:"Phenylephrine doesn't stop mediator release or treat bronchospasm. Epinephrine is the drug.",r:"Jaffe et al., Breast Surgery"},
+        {t:"Diphenhydramine 50 mg IV and watch.",q:"bad",fx:function(){S.admitted=true;},
+         f:"Antihistamines are adjuncts only; delaying epinephrine in anaphylaxis is a cause of death.",r:"Jaffe et al., Breast Surgery"}
+       ]};
+    },
+    {stage:2, v:{hr:72,bp:"120/72",spo2:97,rr:12,etco2:36,temp:"36.1"},
+     s:"<p>Closing. The surgeon wants to sit Carla up to check symmetry and apply the compression dressing. <b>How do you time emergence?</b></p>",
+     c:[
+      {t:"Keep her anesthetized while she's sat up (head supported, circuit slack, strap on, BP corrected to brain level), dressing applied, then lie her back and emerge smoothly — avoid coughing and straining.",q:"best",fx:function(){},
+       f:"Coordinate with the surgeon so the dressing goes on with the patient still asleep, then emerge without bucking, which can cause a hematoma under the flaps.",r:"Jaffe et al., Breast Surgery"},
+      {t:"Wake her up now so she can help sit up.",q:"bad",fx:function(){},
+       f:"Coughing on the tube while sitting up and moving disrupts the flaps and invites hematoma.",r:"Jaffe et al., Breast Surgery"},
+      {t:"Deep extubation while sitting, then lay her down.",q:"ok",fx:function(){},
+       f:"Deep extubation avoids coughing but is a poor choice in presumed OSA with BMI 38: unprotected airway obstruction during emergence.",r:N42+", p. 975"}
+     ]},
+    // ===== Stage 3: PACU =====
+    function(){
+      var pain = S.block ? 3 : S.localOnly ? 7 : 8;
+      return {stage:3, v:{hr:S.block?82:104,bp:S.block?"132/80":"164/94",spo2:94,rr:14,temp:"36.2"},
+       s:"<p>PACU, 20 minutes. Carla reports chest-wall and axillary pain of <b>"+pain+"/10</b>."+(S.block?" The block is working well over the lateral chest.":" She's tachycardic and hypertensive, guarding.")+"</p><p><b>Pain management?</b></p>",
+       c: S.block ? [
+        {t:"Reassure, continue scheduled acetaminophen, and give small IV fentanyl doses (25 mcg) only if needed, with continuous SpO₂ and capnography.",q:"best",fx:function(){},
+         f:"Multimodal and opioid-sparing — exactly the condition that makes outpatient discharge reasonable with presumed OSA.",r:N42+", pp. 975, 984–985"},
+        {t:"Hydromorphone 1 mg IV now so she doesn't have breakthrough pain later.",q:"bad",fx:function(){S.sedation+=2;},
+         f:"Pre-emptive opioid boluses in PACU for a patient with 3/10 pain add risk without benefit.",r:N42+", p. 975"},
+        {t:"Give nothing; 3/10 is fine.",q:"ok",fx:function(){},
+         f:"Reasonable — just keep the nonopioid schedule going.",r:N42+", p. 985"}
+       ] : [
+        {t:"Ask the surgeon about a rescue Pecs/serratus block or more infiltration, titrate fentanyl 25 mcg doses with capnography, and keep nonopioids going.",q:"best",fx:function(){S.sedation+=1;},
+         f:"A rescue block salvages an opioid-sparing plan. Titrate opioids in small doses with continuous monitoring.",r:N42+", pp. 984–985"},
+        {t:"Hydromorphone 1 mg IV, repeat in 10 minutes as needed.",q:"bad",fx:function(){S.sedation+=3;},
+         f:"Large opioid doses in presumed OSA set up postoperative respiratory events.",r:N42+", p. 975; "+N55+", p. 1276"},
+        {t:"Ketorolac 30 mg IV.",q:"bad",fx:function(){},
+         f:"She already had celecoxib (if you chose it); stacking NSAIDs adds renal and bleeding risk under fresh mastectomy flaps without fixing deep muscular expander pain.",r:N55+", p. 1283"}
+       ]};
+    },
+    function(){
+      if (S.dye!=="mb") return null;
+      S.serotonin = true; S.admitted = true;
+      return {stage:3, v:{hr:132,bp:"172/98",spo2:96,rr:22,temp:"38.6"}, alarms:{hr:true,temp:true},
+       s:"<p>Forty-five minutes into PACU Carla becomes agitated and diaphoretic, with tremor, hyperreflexia, and <b>inducible clonus</b> in both ankles. HR 132, temp 38.6 °C, pupils dilated.</p><p><b>Most likely diagnosis and management?</b></p>",
+       c:[
+        {t:"Serotonin syndrome (methylene blue + sertraline): stop serotonergic drugs, supportive care, benzodiazepines for agitation and tremor, cooling, cardiac monitoring; admit.",q:"best",fx:function(){},
+         f:"Autonomic hyperactivity, neuromuscular abnormalities (clonus), and mental-status change after methylene blue in a patient on an SSRI. It mimics MH and delirium. Prevented in clinic by changing the dye.",r:N55+", p. 1283; Nagelhout Ch. 14, p. 213"},
+        {t:"Malignant hyperthermia: dantrolene 2.5 mg/kg now.",q:"bad",fx:function(){},
+         f:"She had TIVA or a short volatile exposure, no rising EtCO₂ or rigidity under anesthesia; clonus and the drug history point to serotonin syndrome.",r:N55+", p. 1283"},
+        {t:"Emergence delirium: dexmedetomidine.",q:"bad",fx:function(){},
+         f:"Fever, clonus, and dilated pupils aren't emergence delirium.",r:N55+", p. 1283"}
+       ]};
+    },
+    function(){
+      var ponvLow = S.ponvAgents < 3;
+      if (!ponvLow) return null;
+      S.pacuNausea = true;
+      return {stage:3, v:{hr:96,bp:"142/86",spo2:95,rr:16,temp:"36.3"},
+       s:"<p>Carla vomits twice and says she feels \"just like after the hysterectomy.\" She received ondansetron at the end of the case"+(S.ponvAgents<=1?" and little else":"")+".</p><p><b>Rescue?</b></p>",
+       c:[
+        {t:"Use an antiemetic from a different class (e.g., low-dose promethazine, haloperidol, or amisulpride) and check for contributors (opioids, hypotension, pain).",q:"best",fx:function(){},
+         f:"Rescue with a drug from a class not used for prophylaxis; repeating ondansetron within 6 hours adds little.",r:N55+", Fig. 55.5; Gan et al. 2020"},
+        {t:"Another 4 mg of ondansetron.",q:"bad",fx:function(){},
+         f:"Same class, same receptor — minimal added benefit within 6 hours.",r:N55+", Fig. 55.5"},
+        {t:"Dexamethasone 8 mg now.",q:"ok",fx:function(){},
+         f:"Dexamethasone works best as prophylaxis (slow onset); it's not a good rescue drug.",r:"Gan et al. 2020"}
+       ]};
+    },
+    function(){
+      if (S.admitted) return null;   // already being admitted (anaphylaxis, serotonin syndrome, aspiration)
+      var risky = S.sedation >= 3 || (S.osa==="ignored" && S.sedation >= 2) || (!S.block && S.sedation >= 2);
+      if (risky){
+        S.pacuDesat = true;
+        return {stage:3, v:{hr:64,bp:"118/70",spo2:84,rr:6,temp:"36.3"}, alarms:{spo2:true,rr:true},
+         s:"<p>An hour in, Carla dozes off. While asleep she has <b>three episodes</b> of apnea with desaturation to 84%, resolving when the nurse wakes her. Capnography shows long pauses.</p><p><b>Disposition?</b></p>",
+         c:[
+          {t:"She's not going home today: admit overnight with continuous pulse oximetry and capnography, head-up positioning, and minimal opioids.",q:"best",fx:function(){S.admitted=true;S.dischargeOK=false;},
+           f:"Recurrent PACU respiratory events (apnea, bradypnea, desaturation) mean a patient with presumed OSA should not be discharged home.",r:N42+", p. 975; "+N55+", p. 1276"},
+          {t:"Wake her, apply nasal cannula O₂, and discharge in an hour if she's alert.",q:"bad",fx:function(){S.dischargeOK=true;S.unsafeDischarge=true;},
+           f:"Oxygen hides hypoventilation, and the events will recur at home when she sleeps, without monitoring.",r:N42+", p. 975"},
+          {t:"Naloxone 0.4 mg IV, then discharge.",q:"bad",fx:function(){S.unsafeDischarge=true;},
+           f:"A big naloxone bolus causes pain and hypertension, and it wears off before the opioid does.",r:N55+", p. 1283"}
+         ]};
+      }
+      return {stage:3, v:{hr:76,bp:"128/76",spo2:95,rr:14,temp:"36.5"},
+       s:"<p>An hour in, Carla dozes comfortably. SpO₂ 94–96% on room air while asleep; no apneas on capnography. <b>Next step for an outpatient with presumed OSA?</b></p>",
+       c:[
+        {t:"Continue extended observation (about 3 more hours per many OSA protocols), watching her sleep on room air, before phase II discharge.",q:"best",fx:function(){},
+         f:"Extended monitoring before discharge confirms she has no recurrent events in an unstimulated environment.",r:N42+", p. 975"},
+        {t:"Discharge to phase II now; she's fine.",q:"ok",fx:function(){},
+         f:"She's doing well, but presumed OSA warrants prolonged observation before discharge.",r:N42+", p. 975"},
+        {t:"Admit overnight because she has OSA.",q:"ok",fx:function(){S.admitted=true;S.dischargeOK=false;},
+         f:"Not required: with no PACU respiratory events and minimal opioid needs, SAMBA supports discharge.",r:N42+", Box 42.2"}
+       ]};
+    },
+    function(){
+      if (!S.dischargeOK || S.admitted && !S.unsafeDischarge) return {stage:3, type:"info", v:{hr:78,bp:"126/74",spo2:95,rr:14,temp:"36.5"},
+        s:S.aspiration||S.serotonin||S.ana ? "<p>Carla is admitted for monitoring after the events in her care. Phase II discharge scoring doesn't apply today.</p>" : "<p>Carla is admitted overnight for monitoring. She does well with continuous oximetry, head-up positioning, and nonopioid analgesia, and goes home the next morning.</p><p class='muted small'>Unplanned admission after ambulatory surgery is uncommon (<2%); PONV, pain, and respiratory events are the leading reasons.</p>"};
+      return {stage:3, type:"calc-aldrete", v:{hr:78,bp:"126/74",spo2:95,rr:14,temp:"36.5"},
+       s:"<p>Ready to leave phase I? Score her <b>Aldrete PAR score</b> (Table 55.5).</p><p>She moves all four extremities on command; breathes deeply and coughs freely; BP 126/74 (preop 138/84); <b>awake but drifts off if not stimulated, arousable on calling</b>; SpO₂ 95% on room air.</p>"};
+    },
+    // ===== Stage 4: phase II/discharge =====
+    function(){
+      if (S.admitted && !S.unsafeDischarge) return null;
+      return {stage:4, type:"calc-padss", v:{hr:80,bp:"128/78",spo2:95,rr:14,temp:"36.6"},
+       s:"<p>Phase II, two hours later. Score her <b>PADSS</b> for home readiness.</p><p>Vital signs within 20% of preop; oriented and walks steadily to the bathroom, where she voided; she's sipping water; "+(S.pacuNausea?"<b>mild nausea, no vomiting since the rescue drug</b>":"no nausea")+"; pain 3/10 controlled with oral acetaminophen; dressing dry.</p>"};
+    },
+    function(){
+      if (S.admitted && !S.unsafeDischarge) return null;
+      return {stage:4, v:{hr:80,bp:"128/78",spo2:95,rr:14,temp:"36.6"},
+       s:"<p>Her nurse asks: \"Does she need to void and drink before she goes? And what do we send her home with?\" She has a 90-minute car ride ahead.</p>",
+       c:[
+        {t:"She doesn't need to void (no spinal, not high risk for retention) and drinking isn't mandatory. Send her with written instructions, a responsible adult for 24 hours, a PDNV plan (keep the scopolamine patch on, ondansetron ODT prescription), sleep semi-upright, and avoid sedatives and alcohol.",q:"best",fx:function(){S.homeAntiemetic=true;},
+         f:"Voiding is required only for high-risk patients; oral intake only when crucial. PDNV affects about a third of ambulatory patients, and a long car ride after a history of PONV is a setup.",r:N42+", pp. 984–986, Box 42.12; "+N55+", Box 55.9"},
+        {t:"She must void and tolerate fluids before discharge.",q:"ok",fx:function(){},
+         f:"Not required for this patient; it just lengthens her stay. And you haven't addressed PDNV.",r:N42+", p. 985"},
+        {t:"No special instructions — she's fine.",q:"bad",fx:function(){},
+         f:"Box 42.12 lists the written instructions every outpatient needs, and she has PDNV risk factors plus presumed OSA.",r:N42+", Box 42.12"}
+       ]};
+    },
+    // ===== Stage 5: next morning =====
+    {stage:5, type:"outcome"}
+    ];
+  }
+
+  // ---------- rendering ----------
+  function setScore(d){ score += d; $("#score").textContent = score+" pts"; }
+  function stagesUI(stage){
+    var ul = Sims.clear($("#stages"));
+    STAGES.forEach(function(n,i){ ul.appendChild(h("li",{class:i<stage?"past":i===stage?"on":""}, h("span",{class:"d"},i<stage?"✓":i+1), n)); });
+  }
+  function flagsUI(){
+    var f = Sims.clear($("#flags")), add=function(t,k){ f.appendChild(h("span",{class:"pill "+k},t)); };
+    if (S.osa==="optimized") add("OSA plan in place","ok"); else if (S.osa) add("OSA plan weak","warn");
+    if (S.dye==="safe") add("Dye switched","ok"); else if (S.dye) add("Serotonin risk","bad");
+    if (S.block) add("Regional block","ok");
+    if (S.ponvAgents>=3) add("PONV: "+S.ponvAgents+" interventions","ok"); else if (S.ponvAgents>0) add("PONV: "+S.ponvAgents+" intervention"+(S.ponvAgents>1?"s":""),"warn");
+    if (S.sedation>=3) add("High sedative/opioid load","bad"); else if (S.sedation>0) add("Some sedatives/opioids","warn");
+    if (S.admitted) add("Admitted","info");
+  }
+  function start(){
+    S = fresh(); score = 0; log = []; steps = defineSteps(); si = -1;
+    $("#intro").style.display="none"; $("#game").style.display=""; $("#debrief").style.display="none";
+    mon = new Sims.Monitor(Sims.clear($("#mon")),[{key:"hr",label:"HR",unit:"bpm",cls:"hr"},{key:"bp",label:"NIBP",unit:"mm Hg",cls:"bp"},{key:"spo2",label:"SpO₂",unit:"%",cls:"spo2"},{key:"rr",label:"RR",unit:"/min",cls:"rr"},{key:"etco2",label:"EtCO₂",unit:"mm Hg",cls:"co2"},{key:"temp",label:"Temp",unit:"°C",cls:"temp"}]);
+    setScore(0); advance();
+  }
+  function advance(){
+    var step;
+    do { si++; step = steps[si]; if (typeof step === "function") step = step(); } while (step === null && si < steps.length);
+    if (!step) return;
+    stagesUI(step.stage); flagsUI();
+    var v = Object.assign({etco2:"--"}, step.v||{}); mon.set(v, step.alarms||{});
+    $("#where").textContent = STAGES[step.stage];
+    Sims.clear($("#fb")); Sims.clear($("#work")); $("#next").style.display="none";
+    $("#scene").innerHTML = step.s || "";
+    if (step.type==="outcome") return outcome();
+    if (step.type==="info") { showNext(); return; }
+    if (step.type==="calc-stopbang") return calcStopBang();
+    if (step.type==="calc-aldrete") return calcAldrete();
+    if (step.type==="calc-padss") return calcPADSS();
+    var ch = h("div",{class:"choices"}); $("#work").appendChild(ch);
+    Sims.shuffle(step.c).forEach(function(c){
+      ch.appendChild(h("button",{class:"choice",onclick:function(e){
+        Sims.$all(".choice",ch).forEach(function(b){b.disabled=true;});
+        e.currentTarget.classList.add(c.q);
+        var pts = c.q==="best"?2:c.q==="ok"?1:0; setScore(pts);
+        c.fx && c.fx();
+        log.push({stage:STAGES[step.stage], t:c.t, q:c.q, f:c.f});
+        $("#fb").appendChild(Sims.callout(c.q==="best"?"ok":c.q==="ok"?"warn":"bad", c.q==="best"?"Strong choice (+2).":c.q==="ok"?"Defensible (+1).":"Problematic (0).", c.f, c.r));
+        flagsUI(); showNext();
+      }}, c.t));
+    });
+  }
+  function showNext(){ var n=$("#next"); n.style.display="inline-flex"; n.textContent="Continue →"; }
+  $("#next").addEventListener("click", function(){ advance(); window.scrollTo({top:0,behavior:"smooth"}); });
+
+  function calcDone(ok, msg, ref, label){
+    var pts = ok?2:0; setScore(pts);
+    log.push({stage:label, t:msg, q:ok?"best":"bad", f:""});
+    $("#fb").appendChild(Sims.callout(ok?"ok":"bad", ok?"Correct (+2).":"Not quite (0).", msg, ref));
+    showNext();
+  }
+  function calcStopBang(){
+    var items = [["S","Snoring loudly (heard through a closed door)",1],["T","Tired, fatigued, or sleepy during the day",1],["O","Observed apnea or choking during sleep",1],["P","Pressure: treated or untreated hypertension",1],["B","BMI >35 kg/m²",1],["A","Age >50 years",1],["N","Neck circumference >40 cm",1],["G","Gender: male",0]];
+    var box = h("div",{class:"calc"}), boxes=[];
+    items.forEach(function(it){ var cb=h("input",{type:"checkbox"}); boxes.push(cb); box.appendChild(h("label",{class:"chk"},cb,h("span",null,h("b",null,it[0]+" — "),it[1]))); });
+    var tot = h("span",{class:"total"},"0");
+    boxes.forEach(function(b){ b.addEventListener("change",function(){ tot.textContent = boxes.filter(function(x){return x.checked;}).length; }); });
+    var btn = h("button",{class:"btn primary",onclick:function(){
+      btn.disabled=true; boxes.forEach(function(b){b.disabled=true;});
+      var wrong = items.filter(function(it,i){ return !!boxes[i].checked !== !!it[2]; }).map(function(it){return it[0];});
+      calcDone(wrong.length===0, "STOP-Bang = 7 (everything except G; she's female). A score of 5–8 indicates high risk of moderate-to-severe OSA; a score above 3 is high suspicion."+(wrong.length?" You differed on: "+wrong.join(", ")+".":""), "Chung et al., Chest 2016; "+N42+", p. 975", STAGES[0]+" — STOP-Bang");
+    }},"Check score");
+    $("#work").appendChild(box);
+    $("#work").appendChild(h("div",{style:"display:flex;gap:1rem;align-items:center;margin-top:.6rem"}, h("span",null,"Total: ",tot), btn));
+  }
+  function selRow(label, opts){
+    var s = h("select",null, h("option",{value:""},"— choose —"), opts.map(function(o){ return h("option",{value:o[0]}, o[0]+" — "+o[1]); }));
+    return {row:h("div",{class:"row"}, h("span",null,label), s), sel:s};
+  }
+  function calcGeneric(rows, answers, totalOk, msg, ref, label){
+    var box = h("div",{class:"calc"}), sels=[];
+    rows.forEach(function(r){ var x=selRow(r[0],r[1]); sels.push(x.sel); box.appendChild(x.row); });
+    var tot = h("span",{class:"total"},"–");
+    sels.forEach(function(s){ s.addEventListener("change",function(){ var t=0,all=true; sels.forEach(function(z){ if(z.value==="") all=false; else t+=+z.value; }); tot.textContent = all?t:"–"; }); });
+    var btn = h("button",{class:"btn primary",onclick:function(){
+      if (sels.some(function(s){return s.value==="";})) { $("#fb").appendChild(Sims.callout("warn",null,"Score every item first.")); return; }
+      btn.disabled=true; sels.forEach(function(s){s.disabled=true;});
+      var wrong = rows.filter(function(r,i){ return +sels[i].value !== answers[i]; }).map(function(r){return r[0];});
+      calcDone(wrong.length===0, msg + (wrong.length?" Check: "+wrong.join(", ")+".":""), ref, label);
+    }},"Check score");
+    $("#work").appendChild(box);
+    $("#work").appendChild(h("div",{style:"display:flex;gap:1rem;align-items:center;margin-top:.6rem"}, h("span",null,"Total: ",tot), btn));
+  }
+  function calcAldrete(){
+    calcGeneric([
+      ["Activity",[[2,"moves 4 extremities"],[1,"moves 2 extremities"],[0,"moves 0 extremities"]]],
+      ["Respiration",[[2,"breathes deeply, coughs freely"],[1,"dyspnea, shallow or limited"],[0,"apneic"]]],
+      ["Circulation",[[2,"BP ±20 mm Hg of preanesthetic level"],[1,"BP ±20–50 mm Hg"],[0,"BP ±50 mm Hg or more"]]],
+      ["Consciousness",[[2,"fully awake"],[1,"arousable on calling"],[0,"not responding"]]],
+      ["O₂ saturation",[[2,"SpO₂ >90% on room air"],[1,"needs O₂ to keep >90%"],[0,"<90% even with O₂"]]]
+    ],[2,2,2,1,2], "Aldrete = 9 (consciousness scores 1: arousable on calling; BP is within 20 mm Hg of preop). A score of ≥9 is commonly used for phase I discharge — but meeting PACU criteria is clearance from phase I, not readiness for home.", N55+", Table 55.5", STAGES[3]+" — Aldrete");
+  }
+  function calcPADSS(){
+    calcGeneric([
+      ["Vital signs",[[2,"within 20% of preop"],[1,"20–40% of preop"],[0,">40% of preop"]]],
+      ["Activity & mental status",[[2,"oriented ×3 and steady gait"],[1,"one or the other"],[0,"neither"]]],
+      ["Pain, nausea & vomiting",[[2,"minimal"],[1,"moderate, requiring treatment"],[0,"severe, requiring treatment"]]],
+      ["Surgical bleeding",[[2,"minimal"],[1,"moderate"],[0,"severe"]]],
+      ["Intake & output",[[2,"PO fluids and voided"],[1,"PO fluids or voided"],[0,"neither"]]]
+    ],[2,2,2,2,2], "PADSS = 10; ≥9 is needed for discharge home with a responsible adult. Mild nausea still counts as minimal. Note: the original PADSS (Nagelhout Box 55.11) includes intake and output; the revised PADSS dropped it, consistent with Nagelhout Ch. 42's advice that drinking and voiding aren't mandatory for low-risk patients.", N55+", Box 55.11, p. 1291; "+N42+", p. 985", STAGES[4]+" — PADSS");
+  }
+
+  // ---------- outcome & debrief ----------
+  function outcome(){
+    var out = [];
+    if (S.unsafeDischarge){
+      out.push({k:"bad",h:"Respiratory event at home",t:"Her husband called EMS at 2 a.m.: she was hard to wake and had long pauses in her breathing after taking her oxycodone. She was admitted through the ED. Recurrent PACU respiratory events in a patient with presumed OSA were the signal to keep her.",r:N42+", p. 975"});
+    } else if (S.admitted){
+      out.push({k:"mid",h:"Unplanned overnight admission",t:"She was monitored overnight and went home the next morning — safe, though not the day-surgery experience she wanted."+(S.aspiration?" She developed a right-lower-lobe aspiration pneumonitis that needed two days of supplemental oxygen.":"")+(S.serotonin?" Serotonin syndrome resolved within a day after stopping serotonergic drugs.":"")+(S.ana?" She was observed for biphasic anaphylaxis and referred for allergy testing.":""),r:N42+", p. 984, Box 42.11"});
+    } else {
+      out.push({k:"good",h:"Breathing",t:"Slept semi-upright, no breathing concerns per her husband.",r:N42+", p. 975"});
+    }
+    var home = !S.admitted || S.unsafeDischarge;
+    if (S.pacuNausea && !home) out.push({k:"bad",h:"PONV",t:"She vomited repeatedly overnight on the ward and needed several rescue antiemetics — the multimodal prophylaxis she needed was never given.",r:N55+", Fig. 55.5"});
+    else if (S.pacuNausea && !S.homeAntiemetic) out.push({k:"bad",h:"PDNV",t:"She vomited three times on the 90-minute drive home and twice overnight, and couldn't keep her pain medication down.",r:N55+", Box 55.9"});
+    else if (S.pacuNausea || S.ponvAgents<3) out.push({k:"mid",h:"PDNV",t: home ? "Some nausea in the car, "+(S.homeAntiemetic?"controlled with the ondansetron ODT you prescribed.":"which settled by bedtime.") : "Some nausea overnight, settled with one rescue dose.",r:"Gan et al. 2020"});
+    else out.push({k:"good",h:"PONV/PDNV",t:"No nausea at all — \"nothing like last time.\"",r:"Gan et al. 2020"});
+    if (S.block) out.push({k:"good",h:"Pain",t:"Pain 3–4/10 overnight on acetaminophen and celecoxib; took one oxycodone tablet when the block wore off.",r:N42+", p. 984"});
+    else out.push({k:"mid",h:"Pain",t:"Pain 7/10 overnight, needing oxycodone every 4 hours — more sedation, more nausea.",r:N42+", pp. 984–985"});
+    var box = Sims.clear($("#work"));
+    box.appendChild(h("p",null,"7:00 a.m. You call Carla at home."));
+    out.forEach(function(o){ box.appendChild(h("div",{class:"outcome "+o.k}, h("h4",null,o.h), h("div",{class:"small"},o.t), h("span",{class:"cite"},o.r))); });
+    box.appendChild(h("button",{class:"btn primary",style:"margin-top:.6rem",onclick:debrief},"See the debrief"));
+  }
+  function debrief(){
+    var max = log.length*2;
+    var d = Sims.clear($("#debrief")); d.style.display="";
+    var card = h("div",{class:"card",style:"margin-top:1rem"});
+    card.appendChild(h("h2",null,"Debrief: "+score+" / "+max+" points"));
+    card.appendChild(h("p",{class:"small muted"},"Every decision you made, in order. Discussion: which single decision changed Carla's outcome the most?"));
+    var tb = h("table",{class:"t"}, h("tr",null,h("th",null,"Stage"),h("th",null,"Your decision"),h("th",null,"Rating")));
+    log.forEach(function(l){ tb.appendChild(h("tr",null,h("td",null,l.stage),h("td",null,l.t),h("td",null,h("span",{class:"pill "+(l.q==="best"?"ok":l.q==="ok"?"warn":"bad")},l.q==="best"?"strong":l.q==="ok"?"defensible":"problematic")))); });
+    card.appendChild(tb);
+    card.appendChild(h("div",{style:"margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap"},
+      h("button",{class:"btn primary",onclick:function(){ start(); window.scrollTo({top:0}); }},"Play again with different choices"),
+      h("button",{class:"btn",onclick:function(){ $("#game").style.display="none"; d.style.display="none"; $("#intro").style.display=""; }},"Back to start")));
+    d.appendChild(card);
+    card.scrollIntoView({behavior:"smooth"});
+  }
+
+  $("#go").addEventListener("click", start);
+})();
+</script>
+</body>
+</html>

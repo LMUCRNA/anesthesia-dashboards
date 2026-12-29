@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Day-of-Surgery Cancellation Desk</title>
+<link rel="stylesheet" href="assets/sims.css">
+<style>
+  .desk{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:1rem;align-items:start}
+  @media (max-width:900px){.desk{grid-template-columns:1fr}}
+  .chart{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .chart .hd{background:var(--plum-faint);padding:.8rem 1.1rem;border-bottom:1px solid var(--line);display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+  .chart .hd .nm{font-size:1.15rem;font-weight:700;color:var(--plum)}
+  .chart .hd .meta{font-size:.85rem;color:var(--muted)}
+  .chart .bd{padding:1rem 1.1rem}
+  .chart .or{margin-left:auto;font-family:var(--mono);font-weight:700;background:#fff;border:1px solid var(--line);padding:.25rem .6rem;border-radius:7px}
+  .finds{margin:.3rem 0 0;padding-left:1.1rem}
+  .finds li{margin:.25rem 0}
+  .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:1rem}
+  @media (max-width:600px){.acts{grid-template-columns:1fr}}
+  .act{cursor:pointer;border:2px solid var(--line);border-radius:11px;padding:.7rem .8rem;background:#fff;text-align:left;font-size:.92rem;font-weight:700;color:var(--ink)}
+  .act small{display:block;font-weight:500;color:var(--muted);font-size:.78rem;margin-top:.15rem}
+  .act:hover{border-color:var(--plum)}
+  .act.best{border-color:var(--green);background:var(--green-soft)}
+  .act.ok{border-color:var(--amber);background:var(--amber-soft)}
+  .act.bad{border-color:var(--red);background:var(--red-soft)}
+  .act:disabled{cursor:default}
+  .queue{list-style:none;margin:0;padding:0}
+  .queue li{display:flex;align-items:center;gap:.5rem;padding:.4rem .2rem;border-bottom:1px solid var(--line-soft);font-size:.86rem}
+  .queue li .dot{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}
+  .queue li.cur{font-weight:700;color:var(--plum)}
+  .queue li.best .dot{background:var(--green)} .queue li.ok .dot{background:var(--amber)} .queue li.bad .dot{background:var(--red)}
+  .queue li .tm{margin-left:auto;font-family:var(--mono);font-size:.78rem;color:var(--faint)}
+  .timer{font-family:var(--mono);font-weight:700}
+  .timer.low{color:#ffb4b4}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">NURS 754 · Ambulatory &amp; Breast Surgery</span><h1>Day-of-Surgery Cancellation Desk</h1></div>
+  <div class="spacer"></div>
+  <span class="scorechip">Clock 0600 · <span id="score">0 pts</span><span class="timer" id="timer"></span></span>
+  <a class="home" href="index.html">All simulators</a>
+</header>
+
+<main class="wrap">
+  <p class="intro">It's 0600 at the surgery center and you're running the pre-op desk. Each chart shows what the pre-op nurse just found. Decide: <b>proceed</b>, <b>proceed with a change</b>, <b>move the case later today</b>, or <b>postpone</b>. Best answer = 2 points, defensible = 1, unsafe or unnecessary = 0.</p>
+  <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem">
+    <label class="toggle" style="padding:0"><input type="checkbox" id="rush"> Rush mode (45 seconds per chart)</label>
+    <label class="toggle" style="padding:0"><input type="checkbox" id="shuf" checked> Shuffle order</label>
+    <button class="btn sm" id="restart">Restart shift</button>
+  </div>
+
+  <div class="desk">
+    <div>
+      <div class="chart" id="chart"></div>
+      <div class="fb" id="fb"></div>
+      <div style="margin-top:.8rem;display:flex;gap:.5rem"><button class="btn primary" id="next" style="display:none">Next chart →</button></div>
+    </div>
+    <div class="card">
+      <h2>Today's board</h2>
+      <div class="progress" style="margin-bottom:.6rem"><i id="bar" style="width:0"></i></div>
+      <ul class="queue" id="queue"></ul>
+    </div>
+  </div>
+
+  <div id="summary"></div>
+
+  <details class="refs">
+    <summary>References</summary>
+    <ol>
+      <li>Nagelhout JJ, Elisha S, Heiner JS. <i>Nurse Anesthesia</i>. 7th ed. Elsevier; 2023. Ch. 42 Outpatient Anesthesia: premature infants and PCA (pp. 973–974, Box 42.1); MH susceptibility (p. 974); OSA and SAMBA (p. 975); unacceptable conditions and social considerations (p. 976); pregnancy testing, Table 42.2 (p. 977); fasting, Table 42.3 (pp. 978–979); daily medications, warfarin, diabetes and Table 42.4 (p. 979); new murmur (pp. 979–980); rhinorrhea and URI, Fig. 42.1 (pp. 980–981); postponement (p. 980); substance use (p. 972).</li>
+      <li>American Society of Anesthesiologists. Practice guidelines for preoperative fasting. <i>Anesthesiology</i>. 2023;138(2):132-151.</li>
+      <li>Kindel TL, et al. Multisociety clinical practice guidance for the safe use of glucagon-like peptide-1 receptor agonists in the perioperative period. <i>Surg Obes Relat Dis</i>. 2024 (ASA, AGA, ASMBS, ISPCOP, SAGES).</li>
+      <li>Joshi GP, et al. SAMBA consensus statement on preoperative selection of adult patients with obstructive sleep apnea scheduled for ambulatory surgery. <i>Anesth Analg</i>. 2012;115(5):1060-1068.</li>
+      <li>Hypertension: postponing elective surgery for BP ≥180/110 mm Hg is a widely used threshold (Howell SJ et al., <i>Br J Anaesth</i> 2004; Hartle A et al., AAGBI/BHS guideline, <i>Anaesthesia</i> 2016); Nagelhout advises optimizing uncontrolled hypertension first (p. 980).</li>
+    </ol>
+  </details>
+  <p class="footer">Lincoln Memorial University — Nurse Anesthesia Program · Teaching aid only; follow your facility's policies.</p>
+</main>
+
+<script src="assets/sims.js"></script>
+<script>
+(function(){
+  var h = Sims.h, $ = Sims.$;
+  var ACTS = [
+    {k:"go", t:"Proceed as scheduled", s:"No change to the plan"},
+    {k:"mod", t:"Proceed with a change", s:"Adjust the anesthetic, monitoring, or disposition"},
+    {k:"later", t:"Move the case later today", s:"Same day, new start time"},
+    {k:"post", t:"Postpone / reschedule", s:"Not today"}
+  ];
+  // score: map action -> 2 best, 1 defensible, 0
+  var P = [
+    {nm:"Dana R.", age:"47 F", proc:"Left lumpectomy + SLNB", or:"0730",
+     f:["Drank coffee <b>with creamer</b> at 0430 on the drive in.","Otherwise healthy; nothing to eat since dinner."],
+     sc:{later:2, post:1, go:0, mod:0},
+     fb:{later:"Creamer makes it non-human milk, which is fasted like a light meal: <b>6 hours</b>. 0430 + 6 h = 1030. Move her to a late-morning slot instead of cancelling.", post:"Safe, but unnecessary — she'll meet the 6-hour mark this morning.", go:"Milk in coffee isn't a clear liquid. 3 hours is not enough.", mod:"There's no anesthetic change that makes an elective case with recent milk safe; just wait the 6 hours."},
+     ref:"Nagelhout Ch. 42, Table 42.3, p. 979; ASA fasting guideline 2023"},
+    {nm:"Marcus T.", age:"58 M", proc:"Inguinal hernia repair", or:"0730",
+     f:["Black coffee and a glass of apple juice at 0500.","Ate toast with jam at 2300 last night."],
+     sc:{go:2, later:0, post:0, mod:0},
+     fb:{go:"Black coffee and pulp-free juice are clear liquids (2 h). Toast is a light meal (6 h). He's fine at 0730.", later:"No reason to delay; both fasting intervals are met.", post:"Cancelling a correctly fasted patient wastes a day and keeps him NPO for nothing.", mod:"No modification needed."},
+     ref:"Nagelhout Ch. 42, Table 42.3, p. 979"},
+    {nm:"Lena P.", age:"44 F", proc:"Right mastectomy + expander", or:"0800",
+     f:["Takes weekly semaglutide; the dose was <b>increased last week</b>.","Today she reports nausea and bloating.","Followed standard fasting instructions."],
+     sc:{mod:2, post:2, later:0, go:0},
+     fb:{mod:"Dose escalation plus GI symptoms makes her higher risk for retained gastric contents. Reasonable path: gastric ultrasound; if the stomach isn't empty, postpone or treat as a full stomach (RSI). Discuss with the surgeon.", post:"Also defensible: with GI symptoms the 2024 multisociety guidance supports delaying elective surgery. Next time: 24-hour clear-liquid diet before surgery.", later:"A few more hours of fasting won't reliably empty a stomach slowed by a GLP-1 agonist.", go:"Standard fasting isn't reassuring with active GI symptoms during dose escalation."},
+     ref:"Kindel et al., multisociety GLP-1 RA guidance, 2024; Nagelhout Ch. 42, pp. 978–979"},
+    {nm:"Ava K.", age:"4 F", proc:"Bilateral myringotomy tubes", or:"0715",
+     f:["Clear runny nose since yesterday; afebrile (37.1 °C).","Lungs clear, no cough, playful.","Plan: mask induction, no IV, facemask/LMA."],
+     sc:{go:2, mod:1, later:0, post:0},
+     fb:{go:"Using Fig. 42.1: no lower-respiratory symptoms, no systemic symptoms, and no endotracheal tube needed → proceed. Recent clear rhinorrhea in a well child is not a contraindication.", mod:"Fine to proceed; extra vigilance for laryngospasm is reasonable, but the plan doesn't need to change.", later:"Waiting a few hours changes nothing.", post:"Over-cautious: Fig. 42.1 supports proceeding with a mask/LMA anesthetic."},
+     ref:"Nagelhout Ch. 42, Box 42.6, p. 980; Fig. 42.1, p. 981"},
+    {nm:"Eli M.", age:"3 M", proc:"Umbilical hernia repair", or:"0745",
+     f:["Fever 38.8 °C, productive cough, decreased appetite for 2 days.","Coarse breath sounds on the right."],
+     sc:{post:2, mod:0, later:0, go:0},
+     fb:{post:"Lower-respiratory and systemic symptoms (fever >38.5 °C) → delay 4–6 weeks. Airway reactivity can persist 6–8 weeks after a viral LRI.", mod:"No anesthetic technique makes this an acceptable elective case.", later:"He'll still be febrile this afternoon.", go:"URI/LRI raises respiratory complications 2- to 7-fold; this child has an LRI."},
+     ref:"Nagelhout Ch. 42, pp. 980–981, Fig. 42.1"},
+    {nm:"Jasmine W.", age:"24 F", proc:"Breast reduction", or:"0800",
+     f:["Day-of-surgery urine hCG is <b>positive</b>.","Last menstrual period \"about 5 weeks ago.\""],
+     sc:{post:2, mod:0, later:0, go:0},
+     fb:{post:"Elective surgery is delayed when pregnancy is confirmed or suspected; have a private conversation and arrange OB/GYN follow-up per your facility's system.", mod:"There's no modification that justifies an elective aesthetic procedure in early pregnancy.", later:"The result won't change by afternoon.", go:"A positive test requires postponement and counseling before any elective procedure."},
+     ref:"Nagelhout Ch. 42, Table 42.2, p. 977; p. 980"},
+    {nm:"Robert G.", age:"63 M", proc:"Carpal tunnel release", or:"0730",
+     f:["Type 2 diabetes on glargine; took his <b>full</b> usual dose last night (was told 80%).","Fingerstick glucose on arrival: <b>62 mg/dL</b>, mildly diaphoretic."],
+     sc:{mod:2, later:1, post:0, go:0},
+     fb:{mod:"Treat now (IV dextrose, or clear glucose drink if within policy and timing allows), recheck in 15 minutes, and monitor glucose intraoperatively. Once he's stable, the case can go. Table 42.4: evening glargine should be 80% of the usual dose.", later:"Pushing him back is reasonable if you need time to stabilize — but you still have to treat the hypoglycemia now.", post:"Treatable hypoglycemia isn't a reason to cancel a short hand case.", go:"Going to sleep at 62 mg/dL with symptoms risks unrecognized hypoglycemia under anesthesia."},
+     ref:"Nagelhout Ch. 42, Table 42.4, p. 979; Ch. 55, pp. 1282–1283"},
+    {nm:"Teresa L.", age:"52 F", proc:"Laparoscopic cholecystectomy", or:"0830",
+     f:["HbA1c 11.4%; glucose today <b>412 mg/dL</b>.","Polyuria and thirst for a week; hasn't seen her PCP in a year."],
+     sc:{post:2, mod:0, later:0, go:0},
+     fb:{post:"Uncontrolled diabetes is on Nagelhout's list of unacceptable conditions for outpatient surgery. Refer for optimization and reschedule.", mod:"An insulin infusion on the day of surgery doesn't fix weeks of uncontrolled diabetes, and this patient needs a medical workup.", later:"Glucose won't be safely controlled in a few hours.", go:"Not appropriate for elective ambulatory surgery."},
+     ref:"Nagelhout Ch. 42, pp. 976, 979–980"},
+    {nm:"Hannah S.", age:"36 F", proc:"Excisional breast biopsy", or:"0700",
+     f:["Healthy; fasting correct.","Planned to take a <b>rideshare home alone</b>; lives by herself."],
+     sc:{mod:2, post:1, go:0, later:0},
+     fb:{mod:"Hold the start until a responsible adult is confirmed for the ride home and the evening (call a friend or family member), or convert to local-only or plan admission. If none of these works, the case is postponed.", post:"Defensible if no escort can be found — lack of a responsible person is a standard cancellation reason. Try to fix it first.", go:"Discharging a patient after anesthesia to a rideshare with no responsible caregiver is unsafe.", later:"Moving the start time only helps if it's to find an escort — that's really \"proceed with a change.\""},
+     ref:"Nagelhout Ch. 42, Box 42.3 and Box 42.4, pp. 976–977; p. 985"},
+    {nm:"Walter B.", age:"68 M", proc:"Cataract extraction", or:"0745",
+     f:["<b>New</b> systolic murmur, loudest at the right upper sternal border, radiating to the carotids.","Reports lightheadedness climbing stairs; one near-syncope last month."],
+     sc:{post:2, mod:1, go:0, later:0},
+     fb:{post:"A previously undetected murmur with exertional symptoms (possible aortic stenosis) needs cardiology evaluation before an elective anesthetic.", mod:"A topical-only cataract with minimal sedation may be argued by some — but the symptoms warrant workup first; at minimum discuss with the surgeon and cardiology.", go:"New pathologic-sounding murmur with near-syncope: work it up first.", later:"You can't get an echo and cardiology clearance this morning in an ASC."},
+     ref:"Nagelhout Ch. 42, pp. 979–980"},
+    {nm:"Kevin O.", age:"55 M", proc:"Knee arthroscopy", or:"0800",
+     f:["BP <b>188/114</b> on two readings; mild headache.","Ran out of amlodipine 10 days ago."],
+     sc:{post:2, mod:0, later:0, go:0},
+     fb:{post:"Severe, uncontrolled hypertension (≥180/110) with symptoms after stopping his medication: optimize first and reschedule.", mod:"Treating the number in pre-op doesn't address the uncontrolled baseline.", later:"Waiting a few hours doesn't control chronic hypertension.", go:"Proceeding risks lability and end-organ ischemia under anesthesia."},
+     ref:"Nagelhout Ch. 42, p. 980; Howell et al., BJA 2004"},
+    {nm:"Patricia N.", age:"59 F", proc:"Partial mastectomy + SLNB", or:"0900",
+     f:["Known moderate OSA, adherent to CPAP — but <b>left her CPAP machine at home</b>.","BMI 36, hypertension controlled. Her husband lives 20 minutes away."],
+     sc:{mod:2, go:1, post:0, later:0},
+     fb:{mod:"SAMBA: known OSA with optimized comorbidities is a candidate if she can use CPAP after discharge. Have her husband bring the machine before discharge, and use an opioid-sparing plan (regional/local, nonopioids).", go:"She's a good candidate, but you need the CPAP plan in place before she leaves.", post:"Not necessary — this is fixable in 20 minutes.", later:"No need to change the time; just get the CPAP here before discharge."},
+     ref:"Nagelhout Ch. 42, p. 975, Box 42.2 (SAMBA)"},
+    {nm:"George H.", age:"71 M", proc:"Excision of a facial skin cancer", or:"0815",
+     f:["Takes warfarin for atrial fibrillation; was told to stop 5 days ago but <b>kept taking it</b>.","INR today: 2.6."],
+     sc:{post:2, mod:0, later:0, go:0},
+     fb:{post:"Warfarin should have been stopped ~5 days before with a bridging decision by the surgeon and prescribing physician. Reschedule with a clear plan.", mod:"Reversing warfarin for an elective excision exposes him to stroke risk; that's not the right trade.", later:"INR won't fall today.", go:"The surgeon planned for normal coagulation; INR 2.6 means postponement."},
+     ref:"Nagelhout Ch. 42, p. 979"},
+    {nm:"Baby Noah", age:"7 wk M", proc:"Inguinal hernia repair", or:"0730",
+     f:["Born at 33 weeks; now <b>40 weeks postconceptional age</b>.","Hct 31%. No apnea at home. GA with ETT planned."],
+     sc:{mod:2, post:1, go:0, later:0},
+     fb:{mod:"A former preemie under 60 weeks PCA needs admission for postoperative apnea monitoring (apnea can occur up to 12 hours postop). Proceed, but change the disposition to an overnight monitored admission at a facility that can provide it, and schedule early.", post:"Defensible if this ASC can't admit — move the case to a hospital that can.", go:"He can't go home today; former preemies <60 weeks PCA are admitted for monitoring.", later:"Time of day doesn't fix the apnea risk (though early-day scheduling is preferred)."},
+     ref:"Nagelhout Ch. 42, pp. 973–974, Box 42.1"},
+    {nm:"Chris A.", age:"30 M", proc:"Pilonidal cyst excision", or:"0745",
+     f:["Smoked cannabis at 0500 \"to calm down\"; appears euphoric, conjunctival injection, HR 118.","Says he does this most days."],
+     sc:{post:2, mod:0, later:1, go:0},
+     fb:{post:"Acute intoxication is inappropriate for elective anesthesia (autonomic and cardiovascular effects). Reschedule and counsel that use before surgery will lead to cancellation.", later:"Some centers would wait for the acute effects to pass, but acute intoxication on arrival is usually a cancellation per policy.", mod:"There's no anesthetic adjustment that makes acute intoxication safe for an elective case.", go:"Unsafe — tachycardic and acutely intoxicated."},
+     ref:"Nagelhout Ch. 42, p. 972"},
+    {nm:"Sophie D.", age:"29 F", proc:"Breast augmentation", or:"0830",
+     f:["Her father had a confirmed MH episode; she's never had anesthesia.","This ASC has a stocked MH cart (36 vials of dantrolene), charcoal filters, and a vapor-free machine available."],
+     sc:{mod:2, post:0, go:0, later:0},
+     fb:{mod:"First-degree relative with MH makes her MH-susceptible. A trigger-free anesthetic (TIVA, no succinylcholine), charcoal filters or a prepared machine, early scheduling, and extended observation. No overnight admission is needed solely for MH susceptibility after an uneventful trigger-free anesthetic.", go:"She can have surgery here — but not with the standard sevoflurane/succinylcholine plan.", post:"Not needed; this facility is equipped for MH-susceptible patients.", later:"Nagelhout recommends scheduling MH-susceptible patients early, not late."},
+     ref:"Nagelhout Ch. 42, p. 974"}
+  ];
+
+  var order, idx, score, results, tLeft, tick;
+  function start(){
+    order = $("#shuf").checked ? Sims.shuffle(P) : P.slice();
+    idx = 0; score = 0; results = [];
+    Sims.clear($("#summary")); renderQueue(); show();
+  }
+  function renderQueue(){
+    var q = Sims.clear($("#queue"));
+    order.forEach(function(p,i){
+      var r = results[i];
+      q.appendChild(h("li",{class:(i===idx && !r ? "cur " : "")+(r ? r.cls : "")}, h("span",{class:"dot"}), p.nm+" — "+p.proc, h("span",{class:"tm"},p.or)));
+    });
+    $("#bar").style.width = (100*results.length/order.length)+"%";
+    $("#score").textContent = score+" pts";
+  }
+  function show(){
+    var p = order[idx], c = Sims.clear($("#chart"));
+    Sims.clear($("#fb")); $("#next").style.display = "none";
+    c.appendChild(h("div",{class:"hd"}, h("span",{class:"nm"},p.nm), h("span",{class:"meta"},p.age+" · "+p.proc), h("span",{class:"or"},"OR "+p.or)));
+    var bd = h("div",{class:"bd"}, h("div",{class:"label"},"Pre-op findings"), h("ul",{class:"finds",html:p.f.map(function(x){return "<li>"+x+"</li>";}).join("")}));
+    var acts = h("div",{class:"acts"});
+    ACTS.forEach(function(a){ acts.appendChild(h("button",{class:"act","data-k":a.k,onclick:function(){ decide(a.k); }}, a.t, h("small",null,a.s))); });
+    bd.appendChild(acts); c.appendChild(bd);
+    startTimer();
+  }
+  function startTimer(){
+    clearInterval(tick); $("#timer").textContent = "";
+    if (!$("#rush").checked) return;
+    tLeft = 45; $("#timer").textContent = " · "+tLeft+"s"; $("#timer").classList.remove("low");
+    tick = setInterval(function(){ tLeft--; $("#timer").textContent = " · "+tLeft+"s"; $("#timer").classList.toggle("low", tLeft<=10); if (tLeft<=0){ clearInterval(tick); decide(null); } },1000);
+  }
+  function decide(k){
+    clearInterval(tick);
+    var p = order[idx], pts = k ? (p.sc[k]||0) : 0;
+    score += pts;
+    var best = Object.keys(p.sc).filter(function(x){return p.sc[x]===2;});
+    Sims.$all(".act").forEach(function(b){
+      b.disabled = true;
+      var kk = b.dataset.k;
+      if (p.sc[kk]===2) b.classList.add("best");
+      else if (kk===k) b.classList.add(pts===1?"ok":"bad");
+    });
+    var cls = pts===2?"best":pts===1?"ok":"bad";
+    results[idx] = {cls:cls, pts:pts, k:k};
+    var fb = Sims.clear($("#fb"));
+    if (!k) fb.appendChild(Sims.callout("bad","Time's up.","The OR is waiting. Here's the reasoning:"));
+    var key = k || best[0];
+    fb.appendChild(Sims.callout(pts===2?"ok":pts===1?"warn":"bad", (k ? (pts===2?"Best answer (+2).":pts===1?"Defensible (+1).":"Not the right call (0).") : "Best answer:"), p.fb[key], p.ref));
+    if (k && pts<2) best.forEach(function(b){ fb.appendChild(h("div",{style:"margin-top:.5rem"}, Sims.callout("ok","Best answer — "+ACTS.filter(function(a){return a.k===b;})[0].t+":", p.fb[b]))); });
+    renderQueue();
+    var nb = $("#next"); nb.style.display = "inline-flex";
+    nb.textContent = idx < order.length-1 ? "Next chart →" : "See shift summary";
+  }
+  function next(){
+    if (idx < order.length-1){ idx++; renderQueue(); show(); window.scrollTo({top:0,behavior:"smooth"}); }
+    else summary();
+  }
+  function summary(){
+    var max = order.length*2, s = Sims.clear($("#summary"));
+    var card = h("div",{class:"card",style:"margin-top:1rem"});
+    card.appendChild(h("h2",null,"Shift summary: "+score+" / "+max+" points ("+Math.round(100*score/max)+"%)"));
+    var tb = h("table",{class:"t"}, h("tr",null,h("th",null,"Patient"),h("th",null,"Your call"),h("th",null,"Best call"),h("th",null,"Pts")));
+    order.forEach(function(p,i){
+      var r = results[i], nm = function(k){ var a=ACTS.filter(function(x){return x.k===k;})[0]; return a?a.t:"(timed out)"; };
+      var best = Object.keys(p.sc).filter(function(x){return p.sc[x]===2;}).map(nm).join(" or ");
+      tb.appendChild(h("tr",null,h("td",null,p.nm+" — "+p.proc),h("td",null,nm(r.k)),h("td",null,best),h("td",null,h("span",{class:"pill "+(r.pts===2?"ok":r.pts===1?"warn":"bad")},r.pts))));
+    });
+    card.appendChild(tb);
+    card.appendChild(h("p",{class:"small muted",style:"margin-top:.8rem"},"Discussion prompt: which of today's cancellations could have been prevented at the preoperative visit, and how? (Nagelhout Ch. 42, pp. 976–977)"));
+    s.appendChild(card);
+    $("#next").style.display = "none";
+    card.scrollIntoView({behavior:"smooth"});
+  }
+  $("#next").addEventListener("click", next);
+  $("#restart").addEventListener("click", start);
+  $("#rush").addEventListener("change", function(){ if(!results[idx]) startTimer(); });
+  start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PACU: Emergence Delirium vs Delayed Awakening</title>
+<link rel="stylesheet" href="assets/sims.css">
+<style>
+  .bays{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.7rem}
+  .bay{cursor:pointer;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:.8rem .9rem;box-shadow:var(--shadow);transition:border-color .15s}
+  .bay:hover{border-color:var(--plum)}
+  .bay .num{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .bay .q{font-weight:700;color:var(--plum);margin:.2rem 0}
+  .bay .who{font-size:.84rem;color:var(--muted)}
+  .bay.done{border-color:var(--green)}
+  .bay .res{margin-top:.4rem}
+  .case{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1rem;align-items:start}
+  @media (max-width:950px){.case{grid-template-columns:1fr}}
+  .scene{font-size:.95rem}
+  .scene p{margin:.4rem 0}
+  .log{font-size:.82rem;max-height:420px;overflow:auto}
+  .log div{padding:.35rem 0;border-bottom:1px solid var(--line-soft)}
+  .log .q-best{color:var(--green)} .log .q-ok{color:var(--amber)} .log .q-bad{color:var(--red)}
+  .stepper{display:flex;gap:4px;margin:.4rem 0 .8rem}
+  .stepper i{flex:1;height:5px;border-radius:3px;background:var(--line-soft)}
+  .stepper i.on{background:var(--plum)}
+  .dx{font-size:1.05rem;font-weight:700;color:var(--plum)}
+  #cmp table td:first-child{font-weight:600;color:var(--plum)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">NURS 754 · Ambulatory &amp; Breast Surgery</span><h1>PACU: Emergence Delirium vs Delayed Awakening</h1></div>
+  <div class="spacer"></div>
+  <span class="scorechip" id="score">0 pts</span>
+  <a class="home" href="index.html">All simulators</a>
+</header>
+
+<main class="wrap">
+  <div id="lobby">
+    <p class="intro">Six PACU bays, six patients who aren't emerging the way they should. Some are agitated, some won't wake up, and at least one isn't what the nurse thinks it is. Work each case step by step. Best choice = 2 points, acceptable = 1; an unsafe choice costs a point and you try again.</p>
+    <div class="bays" id="bays"></div>
+    <div style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap">
+      <button class="btn" id="cmpBtn">Quick reference: how to tell them apart</button>
+      <button class="btn ghost" id="resetAll">Reset all bays</button>
+    </div>
+  </div>
+
+  <div id="caseView" style="display:none">
+    <button class="btn sm ghost" id="back">← Back to the PACU board</button>
+    <div class="case" style="margin-top:.8rem">
+      <div>
+        <div id="mon"></div>
+        <div class="card" style="margin-top:1rem">
+          <div class="label" id="bayLabel"></div>
+          <div class="stepper" id="stepper"></div>
+          <div class="scene" id="scene"></div>
+          <div class="choices" id="choices"></div>
+          <div class="fb" id="fb"></div>
+          <div style="margin-top:.8rem"><button class="btn primary" id="cont" style="display:none">Continue →</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Your actions</h2>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <details class="refs">
+    <summary>References</summary>
+    <ol>
+      <li>Nagelhout JJ, Elisha S, Heiner JS. <i>Nurse Anesthesia</i>. 7th ed. Elsevier; 2023. Ch. 55 Postanesthesia Recovery: residual neuromuscular blockade (p. 1281); emergence delirium and Fig. 55.2 algorithm for severe emergence agitation (pp. 1281–1282); delayed awakening, evaluation, and reversal doses (pp. 1282–1283); hypothermia (pp. 1285–1286).</li>
+      <li>Nagelhout Ch. 42 Outpatient Anesthesia: diabetes and Table 42.4 insulin adjustments (p. 979).</li>
+      <li>Sikich N, Lerman J. Development and psychometric evaluation of the Pediatric Anesthesia Emergence Delirium scale. <i>Anesthesiology</i>. 2004;100(5):1138-1145.</li>
+      <li>Sugammadex dosing per manufacturer labeling: 2 mg/kg when TOF count ≥2; 4 mg/kg for deeper (post-tetanic count 1–2) blockade; 16 mg/kg for immediate reversal after 1.2 mg/kg rocuronium.</li>
+    </ol>
+  </details>
+  <p class="footer">Lincoln Memorial University — Nurse Anesthesia Program · Teaching aid only; doses are for discussion and must be checked against current references.</p>
+</main>
+
+<script src="assets/sims.js"></script>
+<script>
+(function(){
+  var h = Sims.h, $ = Sims.$;
+  var N55 = "Nagelhout Ch. 55";
+  var CASES = [
+  { id:"c1", bay:"Bay 1", q:"\"He's screaming and kicking — I can't calm him.\"", who:"Mateo, 5 y, 19 kg · bilateral ear tubes · mask sevoflurane, no IV",
+    dx:"Pediatric emergence delirium (no IV access branch of Fig. 55.2)",
+    nodes:[
+      {v:{hr:152,bp:"108/64",spo2:97,rr:30,temp:"36.6"},
+       s:"<p>Mateo arrived 8 minutes ago after a 12-minute mask anesthetic with sevoflurane. He's now thrashing, arching, kicking at the side rails, and screaming. He doesn't make eye contact and doesn't respond to the nurse's voice. Mom is in the waiting room.</p><p><b>What do you do first?</b></p>",
+       c:[
+        {t:"Protect him from injury, confirm airway and oxygenation, look for reversible causes (pain, full bladder, hypoxemia), and bring Mom to the bedside.",q:"best",f:"Rule out hypoxemia and other causes first, keep him safe, and use nonpharmacologic measures: parental presence is part of management.",r:N55+", pp. 1281–1282"},
+        {t:"Ask the nurse to hold him down and wait it out; it usually resolves in 15 minutes.",q:"ok",f:"Most episodes are self-limited, and safety matters, but you skipped the assessment for causes like hypoxemia and pain, and you left out the parent.",r:N55+", p. 1282"},
+        {t:"Give haloperidol 1 mg IM now.",q:"bad",f:"Haloperidol IM appears in Fig. 55.2 only for older children and adolescents, and only after you've excluded hypoxemia and other causes. Assess first.",r:N55+", Fig. 55.2"}
+       ]},
+      {v:{hr:146,bp:"110/66",spo2:98,rr:28,temp:"36.6"},
+       s:"<p>SpO₂ is 98% on room air, breath sounds clear, no stridor. Myringotomy rarely hurts much and he got intranasal fentanyl intraoperatively. Bladder isn't distended. Mom is at the bedside, but he pushes her away and doesn't recognize her.</p><p>You score him on the <b>PAED</b> scale: no eye contact (4), actions not purposeful (4), not aware of surroundings (4), restless (3), inconsolable (3). <b>Total 18.</b></p><p><b>How do you interpret this?</b></p>",
+       c:[
+        {t:"Emergence delirium: a PAED score this high (threshold usually ≥10–12) with no eye contact or awareness points to delirium rather than pain.",q:"best",f:"Right. The first three PAED items (eye contact, purposeful actions, awareness) are the ones that separate delirium from pain or distress.",r:"Sikich & Lerman 2004; "+N55+", p. 1282"},
+        {t:"Undertreated pain; give more opioid.",q:"ok",f:"Pain always deserves consideration, but this procedure and his intraop analgesia make it unlikely, and loss of eye contact and awareness fits delirium.",r:N55+", p. 1282"},
+        {t:"Hypoactive delirium.",q:"bad",f:"Hypoactive delirium is a quiet, depressed state usually seen in older adults. Mateo is hyperactive.",r:N55+", p. 1281"}
+       ]},
+      {v:{hr:150,bp:"112/70",spo2:98,rr:30,temp:"36.6"},
+       s:"<p>Fifteen minutes later he's still thrashing and has nearly fallen off the stretcher twice. He has <b>no IV</b>. Per Fig. 55.2, what's next?</p>",
+       c:[
+        {t:"Intranasal ketamine 2–3 mg/kg (about 40–55 mg), then place an IV once he settles.",q:"best",f:"This is the no-IV-access branch of Fig. 55.2. Once he's calmer, secure IV access so you can escalate if needed.",r:N55+", Fig. 55.2, p. 1282"},
+        {t:"Propofol 1 mg/kg.",q:"bad",f:"There's no IV.",r:N55+", Fig. 55.2"},
+        {t:"Dexmedetomidine 0.5 mcg/kg IV.",q:"bad",f:"Dexmedetomidine is a later step in Fig. 55.2, and it needs an IV he doesn't have.",r:N55+", Fig. 55.2"}
+       ]},
+      {v:{hr:118,bp:"102/60",spo2:98,rr:22,temp:"36.7"},
+       s:"<p>Within a few minutes Mateo is calm and drowsy in Mom's arms. An IV is placed without a fight.</p><p><b>Next time, which prevention strategy has evidence behind it?</b></p>",
+       c:[
+        {t:"Any of: dexmedetomidine pre- or intraoperatively, propofol TIVA instead of sevoflurane maintenance, low-dose ketamine at induction, parental presence, or a recording of the mother's voice in PACU.",q:"best",f:"All of these appear in Nagelhout's prevention list. Sevoflurane is associated with ED in children.",r:N55+", p. 1282"},
+        {t:"Premedicate every child with midazolam to prevent ED.",q:"ok",f:"Midazolam reduces preoperative anxiety, but it isn't reliable prevention for ED, and benzodiazepines are associated with delirium in adults.",r:N55+", p. 1281"},
+        {t:"Nothing — ED can't be prevented.",q:"bad",f:"Several strategies reduce it.",r:N55+", p. 1282"}
+       ]}
+    ]},
+  { id:"c2", bay:"Bay 2", q:"\"She's ripping at her IV and her eye patch.\"", who:"Lily, 4 y, 16 kg · strabismus repair · sevoflurane, IV in place",
+    dx:"Pediatric emergence delirium (IV access branch of Fig. 55.2)",
+    nodes:[
+      {v:{hr:144,bp:"104/62",spo2:99,rr:26,temp:"36.5"},
+       s:"<p>Lily is thrashing, pulling at her IV and eye dressing. SpO₂ 99% on blow-by O₂. Strabismus surgery is often more painful than expected, and she received only acetaminophen and ketorolac. Her IV is intact.</p><p><b>Following Fig. 55.2, after restraint for safety and securing the IV, what's the first question?</b></p>",
+       c:[
+        {t:"Is analgesia adequate? If not, fentanyl 0.5–1 mcg/kg IV (8–16 mcg), repeated as needed.",q:"best",f:"Fig. 55.2 checks analgesia first. Pain and delirium overlap, and treating pain may be all she needs.",r:N55+", Fig. 55.2, p. 1282"},
+        {t:"Propofol 1 mg/kg IV to settle her.",q:"bad",f:"Propofol is the last step in Fig. 55.2 (0.1–0.5 mg/kg titrated), not the first, and 1 mg/kg risks apnea.",r:N55+", Fig. 55.2"},
+        {t:"Haloperidol 1 mg IM.",q:"bad",f:"She has an IV, and haloperidol IM is the no-IV branch for older children and adolescents.",r:N55+", Fig. 55.2"}
+       ]},
+      {v:{hr:140,bp:"106/64",spo2:99,rr:24,temp:"36.5"},
+       s:"<p>After 16 mcg of fentanyl (two doses), she's still agitated and not consolable. What's next on the algorithm?</p>",
+       c:[
+        {t:"Dexmedetomidine 0.2–0.5 mcg/kg IV (about 3–8 mcg).",q:"best",f:"Correct next step. Watch for bradycardia and hypotension.",r:N55+", Fig. 55.2"},
+        {t:"Midazolam 2 mg IV.",q:"ok",f:"A benzodiazepine may calm her, but it's not the next step in Fig. 55.2 and can prolong recovery or worsen delirium.",r:N55+", pp. 1281–1282"},
+        {t:"More fentanyl until she stops moving.",q:"bad",f:"Escalating opioids past adequate analgesia risks respiratory depression without treating delirium.",r:N55+", Fig. 55.2"}
+       ]},
+      {v:{hr:104,bp:"96/56",spo2:98,rr:20,temp:"36.6"},
+       s:"<p>She's calm and sleeping. If dexmedetomidine hadn't worked, what would have been the final step?</p>",
+       c:[
+        {t:"Propofol 0.1–0.5 mg/kg titrated, and consider a low-dose infusion.",q:"best",f:"That's the last step of Fig. 55.2.",r:N55+", Fig. 55.2"},
+        {t:"Reintubate and admit to the ICU.",q:"bad",f:"Far beyond what this situation calls for.",r:N55+", Fig. 55.2"},
+        {t:"Ketamine 2–3 mg/kg intranasally.",q:"ok",f:"That's the no-IV branch. With an IV, the algorithm goes to propofol.",r:N55+", Fig. 55.2"}
+       ]}
+    ]},
+  { id:"c3", bay:"Bay 3", q:"\"He woke up swinging. Security?\"", who:"James, 28 y · Army veteran · knee arthroscopy · sevoflurane",
+    dx:"Adult emergence delirium/agitation with risk factors (combat veteran, PTSD)",
+    nodes:[
+      {v:{hr:124,bp:"162/94",spo2:96,rr:22,temp:"36.4"},
+       s:"<p>James emerged from a sevoflurane anesthetic with an LMA and is sitting up, yelling, and swinging at the nurse. His chart notes PTSD from two deployments; he takes sertraline and prazosin.</p><p><b>Your first actions?</b></p>",
+       c:[
+        {t:"Call for help, keep staff out of reach, speak calmly and reorient him by name, lower stimulation, and check oxygenation.",q:"best",f:"Safety for the patient and staff first. Combat veterans and patients with psychiatric disorders have higher ED rates; calm reorientation often works. Hypoxemia must still be excluded.",r:N55+", pp. 1281–1282"},
+        {t:"Midazolam 4 mg IV immediately.",q:"ok",f:"Sedation may eventually be needed, but benzodiazepines are associated with delirium in adults. Rule out hypoxemia and treat causes first.",r:N55+", p. 1281"},
+        {t:"Four-point restraints and leave the bay until he calms down.",q:"bad",f:"Never leave an agitated patient alone; restraint without assessment can escalate PTSD-related agitation and causes injury.",r:N55+", p. 1281"}
+       ]},
+      {v:{hr:118,bp:"158/90",spo2:98,rr:20,temp:"36.4"},
+       s:"<p>With calm reorientation he stops swinging but is still restless and moaning. SpO₂ 98% on face mask. He says his knee is \"on fire\" — 9/10. He got only 50 mcg of fentanyl intraoperatively.</p><p><b>Next?</b></p>",
+       c:[
+        {t:"Treat the pain (titrated IV opioid, consider ketorolac if not contraindicated), check the bladder, and keep reorienting. Consider dexmedetomidine if agitation persists.",q:"best",f:"Pain is a leading driver of adult agitation. Dexmedetomidine is a good choice for persistent agitation in adults.",r:N55+", pp. 1279, 1282"},
+        {t:"Haloperidol 5 mg IV.",q:"ok",f:"Antipsychotics are sometimes used, but you haven't treated an obvious cause (pain).",r:N55+", p. 1282"},
+        {t:"Tell him the pain is expected and he needs to calm down.",q:"bad",f:"Untreated pain drives agitation, hypertension, and tachycardia.",r:N55+", p. 1279"}
+       ]},
+      {v:{hr:92,bp:"138/80",spo2:98,rr:16,temp:"36.6"},
+       s:"<p>He's comfortable and apologizing to the nurse. <b>Which risk factors did James have for emergence delirium?</b></p>",
+       c:[
+        {t:"Combat veteran with PTSD, psychotropic medication, a volatile anesthetic, and pain.",q:"best",f:"All are on Nagelhout's list. A preoperative conversation, propofol-based anesthetic, and a calm, low-stimulation emergence may help next time.",r:N55+", p. 1281"},
+        {t:"Young age only.",q:"ok",f:"Younger adults do have more ED, but you missed the bigger factors.",r:N55+", p. 1281"},
+        {t:"Male sex and a knee procedure.",q:"bad",f:"Not the key risk factors.",r:N55+", p. 1281"}
+       ]}
+    ]},
+  { id:"c4", bay:"Bay 4", q:"\"She's delirious — can I give midazolam?\"", who:"Karen, 45 y · left mastectomy + SLNB · rocuronium, neostigmine",
+    dx:"Residual neuromuscular blockade mistaken for emergence delirium",
+    nodes:[
+      {v:{hr:112,bp:"148/88",spo2:93,rr:30,temp:"36.3"},
+       s:"<p>Karen received rocuronium 50 mg at induction and 20 mg an hour later for the axillary portion. Neostigmine and glycopyrrolate were given 5 minutes before extubation; twitch monitoring was \"by feel.\" In PACU her eyes are darting, her movements are jerky and uncoordinated, and she's breathing fast and shallow. SpO₂ 93% on a 6 L face mask.</p><p>The nurse wants to give midazolam for emergence delirium. <b>What do you do?</b></p>",
+       c:[
+        {t:"Hold the midazolam. Check for residual blockade: quantitative TOF, sustained head lift, hand grip, tongue protrusion.",q:"best",f:"An agitated patient with residual blockade has uncoordinated movements that are easily misread as delirium. Sedating her could make her hypoventilate and aspirate.",r:N55+", p. 1281"},
+        {t:"Midazolam 1 mg to take the edge off.",q:"bad",f:"Sedating a partially paralyzed, hypoxemic patient is dangerous — and terrifying for her.",r:N55+", p. 1281"},
+        {t:"Increase O₂ to a nonrebreather and observe.",q:"ok",f:"Oxygen helps the number, but you haven't found the cause.",r:N55+", p. 1281"}
+       ]},
+      {v:{hr:110,bp:"146/86",spo2:94,rr:28,temp:"36.3"},
+       s:"<p>She can't lift her head for more than 2 seconds. Quantitative monitoring shows <b>TOF count 4, TOF ratio 0.55</b>.</p><p><b>How do you reverse her?</b></p>",
+       c:[
+        {t:"Sugammadex 2 mg/kg IV, reassure her that she's going to be OK, and support ventilation while it works.",q:"best",f:"TOF ratio <0.9 is residual blockade. Sugammadex encapsulates rocuronium and works regardless of the neostigmine already given. Tell her what's happening: awareness of weakness is frightening.",r:N55+", p. 1281; sugammadex labeling"},
+        {t:"Another full dose of neostigmine.",q:"ok",f:"Neostigmine has a ceiling effect, and she's already received a dose. Sugammadex is more reliable for rocuronium.",r:N55+", p. 1281"},
+        {t:"She has four twitches, so she's reversed.",q:"bad",f:"Four visible twitches can coexist with a TOF ratio well below 0.9. That's why objective monitoring matters.",r:N55+", p. 1281"}
+       ]},
+      {v:{hr:88,bp:"128/76",spo2:99,rr:16,temp:"36.5"},
+       s:"<p>Two minutes later: TOF ratio 0.98, strong head lift, breathing comfortably. She tells you she was awake and couldn't move. <b>What's the lesson?</b></p>",
+       c:[
+        {t:"Residual blockade is common even after reversal — use quantitative monitoring and confirm TOF ratio ≥0.9 before extubation.",q:"best",f:"Residual blockade increases morbidity and mortality, especially in older patients; short-acting relaxants don't eliminate it.",r:N55+", p. 1281"},
+        {t:"Avoid all muscle relaxants for breast surgery.",q:"ok",f:"Avoiding relaxants during axillary dissection can help surgeons identify nerves, but the real lesson is monitoring and complete reversal.",r:"Jaffe et al., 6th ed., Breast Surgery"},
+        {t:"Give midazolam earlier next time.",q:"bad",f:"Sedation would have hidden the problem.",r:N55+", p. 1281"}
+       ]}
+    ]},
+  { id:"c5", bay:"Bay 5", q:"\"It's been 40 minutes and she won't wake up.\"", who:"Dorothy, 72 y · lumpectomy · midazolam 2 mg, gabapentin, fentanyl 150 mcg, sevoflurane",
+    dx:"Delayed awakening from hypoventilation/CO₂ narcosis with residual opioid and benzodiazepine, worsened by hypothermia",
+    nodes:[
+      {v:{hr:58,bp:"104/58",spo2:93,rr:7,temp:"35.4"},
+       s:"<p>Dorothy got midazolam 2 mg and gabapentin 600 mg preoperatively, fentanyl 150 mcg, and sevoflurane for a 70-minute lumpectomy. Forty minutes into her PACU stay she opens her eyes only to a sternal rub, then drifts off. SpO₂ 93% on 2 L nasal cannula, RR 7, temperature 35.4 °C.</p><p><b>Your first step?</b></p>",
+       c:[
+        {t:"Assess ventilation and oxygenation first: airway, breath sounds, capnography, and an ABG.",q:"best",f:"Evaluation of delayed awakening starts with ventilation and oxygenation. Pulse oximetry on supplemental O₂ hides hypoventilation.",r:N55+", pp. 1278, 1283"},
+        {t:"Flumazenil 0.5 mg IV.",q:"ok",f:"The benzodiazepine may be contributing, but you haven't checked ventilation — and flumazenil comes in 0.1–0.2 mg doses.",r:N55+", p. 1283"},
+        {t:"Order a stat head CT.",q:"bad",f:"Neurologic injury is a diagnosis of exclusion; start with the common causes.",r:N55+", p. 1283"}
+       ]},
+      {v:{hr:62,bp:"108/60",spo2:94,rr:8,temp:"35.4"},
+       s:"<p>Capnography shows EtCO₂ 62. ABG: pH 7.24, PaCO₂ 66, PaO₂ 78 on 2 L. <b>How do you treat?</b></p>",
+       c:[
+        {t:"Stimulate and coach deep breaths, support with jaw thrust or bag-mask if needed, and give naloxone 40 mcg IV every 2 minutes, titrated (up to 200 mcg).",q:"best",f:"Hypercarbia from opioid-induced hypoventilation; CO₂ narcosis itself deepens sedation. Small naloxone increments restore ventilation without a pain and catecholamine surge.",r:N55+", pp. 1278, 1283"},
+        {t:"Naloxone 0.4 mg IV push.",q:"bad",f:"A large bolus can cause severe pain, hypertension, tachycardia, and pulmonary edema in a 72-year-old. Titrate in 40-mcg steps.",r:N55+", p. 1283"},
+        {t:"Increase O₂ to 10 L by face mask.",q:"bad",f:"More oxygen raises the SpO₂ but does nothing for the PaCO₂ and can mask worsening hypoventilation.",r:N55+", p. 1278"}
+       ]},
+      {v:{hr:76,bp:"126/70",spo2:97,rr:14,temp:"35.5"},
+       s:"<p>After 80 mcg of naloxone, RR is 14 and EtCO₂ 44. She opens her eyes to voice but is drowsy and slow to answer. Temperature 35.5 °C.</p><p><b>What else should you address now?</b></p>",
+       c:[
+        {t:"Active forced-air rewarming, check glucose, and consider flumazenil 0.1–0.2 mg every minute (max 1 mg) if residual benzodiazepine effect persists.",q:"best",f:"Hypothermia prolongs drug action, and older adults are sensitive to benzodiazepines. Rewarm, rule out metabolic causes, and reverse selectively.",r:N55+", pp. 1282–1283, 1285"},
+        {t:"She's breathing — send her to phase II.",q:"bad",f:"She's hypothermic and still sedated. Naloxone may also wear off before the fentanyl does; she needs continued observation.",r:N55+", p. 1283"},
+        {t:"Physostigmine 1–2 mg IV.",q:"ok",f:"Physostigmine treats central anticholinergic syndrome; nothing here suggests that. Address temperature and the benzodiazepine first.",r:N55+", p. 1283"}
+       ]},
+      {v:{hr:78,bp:"130/72",spo2:97,rr:14,temp:"36.1"},
+       s:"<p>Thirty minutes later she's warm, conversant, and oriented. <b>Which change to her plan would most likely have prevented this?</b></p>",
+       c:[
+        {t:"Avoid or reduce the preoperative benzodiazepine and gabapentinoid in an older adult, and use an opioid-sparing technique (regional block, nonopioid analgesics).",q:"best",f:"Long-acting benzodiazepines and sedative stacking prolong emergence, especially in older adults. The FDA has warned about respiratory depression when gabapentinoids are combined with opioids in older patients.",r:N55+", p. 1282; FDA Drug Safety Communication 2019"},
+        {t:"Give naloxone routinely at the end of every case.",q:"bad",f:"Routine reversal isn't indicated and brings its own risks.",r:N55+", p. 1283"},
+        {t:"Switch from sevoflurane to desflurane.",q:"ok",f:"Desflurane may speed emergence slightly, but the sedative and opioid load was the main problem.",r:N55+", p. 1282"}
+       ]}
+    ]},
+  { id:"c6", bay:"Bay 6", q:"\"He's breathing fine, he just won't wake up.\"", who:"Frank, 58 y · type 2 diabetes on glargine · shoulder arthroscopy, 2.5 h GA",
+    dx:"Delayed awakening from hypoglycemia",
+    nodes:[
+      {v:{hr:104,bp:"142/86",spo2:99,rr:14,temp:"36.4"},
+       s:"<p>Frank took his <b>full</b> glargine dose the night before instead of 80%, and no one checked his glucose intraoperatively during a 2.5-hour general anesthetic. It's been 30 minutes. He's breathing well (RR 14, SpO₂ 99%, EtCO₂ 38 via nasal sampling), TOF ratio 1.0, but he won't follow commands. He's diaphoretic and tachycardic.</p><p><b>What do you check?</b></p>",
+       c:[
+        {t:"Point-of-care glucose, now.",q:"best",f:"Diabetics are at risk for postop hypoglycemia (usual insulin, NPO, stress). Every diabetic should have a baseline glucose, and GA >2 hours means more variability.",r:N55+", pp. 1282–1283; Nagelhout Ch. 42, Table 42.4"},
+        {t:"Naloxone 40 mcg IV.",q:"ok",f:"Not unreasonable to consider, but his ventilation is normal; opioid excess is unlikely to be the main cause. The diaphoresis and tachycardia point elsewhere.",r:N55+", p. 1283"},
+        {t:"Stat head CT for stroke.",q:"bad",f:"Rule out the quick metabolic causes before transporting him to CT.",r:N55+", p. 1283"}
+       ]},
+      {v:{hr:108,bp:"146/88",spo2:99,rr:14,temp:"36.4"},
+       s:"<p>Fingerstick glucose: <b>36 mg/dL</b>. <b>Treatment?</b></p>",
+       c:[
+        {t:"Dextrose 50% 25 g (50 mL) IV, recheck in 15 minutes, then a dextrose infusion and close monitoring.",q:"best",f:"CNS changes occur at glucose <50 mg/dL. Treat immediately and watch for recurrence: glargine is still active.",r:N55+", pp. 1282–1283"},
+        {t:"Orange juice by mouth.",q:"bad",f:"He's unresponsive — oral glucose is an aspiration risk.",r:N55+", p. 1282"},
+        {t:"Glucagon 1 mg IM.",q:"ok",f:"Glucagon works without IV access, but he has an IV; IV dextrose is faster and more reliable.",r:N55+", p. 1282"}
+       ]},
+      {v:{hr:86,bp:"132/78",spo2:99,rr:14,temp:"36.5"},
+       s:"<p>Five minutes later Frank is awake, asking what happened. Recheck glucose 132 mg/dL. <b>Where did this case go wrong?</b></p>",
+       c:[
+        {t:"His evening glargine wasn't reduced to 80%, his glucose wasn't checked on arrival or during a >2-hour case, and the diaphoresis and tachycardia weren't recognized as hypoglycemia.",q:"best",f:"Table 42.4: long-acting insulin PM dose 80% the day before. Check glucose on arrival and intraoperatively, and keep it below 180 mg/dL while avoiding hypoglycemia.",r:"Nagelhout Ch. 42, p. 979, Table 42.4; Ch. 55, p. 1283"},
+        {t:"He should have skipped all insulin for 24 hours before surgery.",q:"bad",f:"Stopping basal insulin risks hyperglycemia and ketosis. Reduce it, don't stop it.",r:"Nagelhout Ch. 42, Table 42.4"},
+        {t:"Nothing went wrong; hypoglycemia is unpredictable.",q:"bad",f:"Every link in this chain was preventable.",r:"Nagelhout Ch. 42, p. 979"}
+       ]}
+    ]}
+  ];
+
+  var total = 0, done = {}, cur, ni, caseScore, mon;
+  function lobby(){
+    $("#lobby").style.display=""; $("#caseView").style.display="none";
+    var b = Sims.clear($("#bays"));
+    CASES.forEach(function(c){
+      b.appendChild(h("button",{class:"bay"+(done[c.id]?" done":""),onclick:function(){open(c);}},
+        h("div",{class:"num"},c.bay), h("div",{class:"q"},c.q), h("div",{class:"who"},c.who),
+        done[c.id] ? h("div",{class:"res"}, h("span",{class:"pill ok"},"Done · "+done[c.id].score+" / "+done[c.id].max+" pts")) : null));
+    });
+    $("#score").textContent = total+" pts";
+  }
+  function open(c){
+    cur = c; ni = 0; caseScore = 0;
+    $("#lobby").style.display="none"; $("#caseView").style.display="";
+    $("#bayLabel").textContent = c.bay+" · "+c.who;
+    Sims.clear($("#log"));
+    var m = Sims.clear($("#mon"));
+    mon = new Sims.Monitor(m,[{key:"hr",label:"HR",unit:"bpm",cls:"hr"},{key:"bp",label:"NIBP",unit:"mm Hg",cls:"bp"},{key:"spo2",label:"SpO₂",unit:"%",cls:"spo2"},{key:"rr",label:"RR",unit:"/min",cls:"rr"},{key:"temp",label:"Temp",unit:"°C",cls:"temp"}]);
+    node(); window.scrollTo({top:0});
+  }
+  function node(){
+    var n = cur.nodes[ni];
+    mon.set(n.v,{spo2:n.v.spo2<94, rr:n.v.rr<9||n.v.rr>28, hr:n.v.hr>140||n.v.hr<50, temp:parseFloat(n.v.temp)<36});
+    var st = Sims.clear($("#stepper"));
+    cur.nodes.forEach(function(_,i){ st.appendChild(h("i",{class:i<=ni?"on":""})); });
+    $("#scene").innerHTML = n.s;
+    Sims.clear($("#fb")); $("#cont").style.display="none";
+    var ch = Sims.clear($("#choices")), tried = false;
+    Sims.shuffle(n.c).forEach(function(c){
+      ch.appendChild(h("button",{class:"choice",onclick:function(e){
+        var btn = e.currentTarget; if (btn.disabled) return;
+        var pts = c.q==="best" ? (tried?1:2) : c.q==="ok" ? (tried?0:1) : -1;
+        caseScore += pts; total += pts; $("#score").textContent = total+" pts";
+        $("#log").appendChild(h("div",{class:"q-"+c.q}, (c.q==="best"?"✓ ":c.q==="ok"?"~ ":"✗ ")+c.t));
+        btn.classList.add(c.q); btn.disabled = true;
+        var fb = Sims.clear($("#fb"));
+        fb.appendChild(Sims.callout(c.q==="best"?"ok":c.q==="ok"?"warn":"bad", c.q==="best"?"Best choice.":c.q==="ok"?"Acceptable, but not the best.":"Unsafe — try again (−1).", c.f, c.r));
+        if (c.q==="bad"){ tried = true; return; }
+        Sims.$all(".choice",ch).forEach(function(b){ b.disabled = true; });
+        var cont = $("#cont"); cont.style.display="inline-flex";
+        cont.textContent = ni < cur.nodes.length-1 ? "Continue →" : "Finish case";
+      }}, c.t));
+    });
+  }
+  $("#cont").addEventListener("click", function(){
+    if (ni < cur.nodes.length-1){ ni++; node(); return; }
+    var max = cur.nodes.length*2;
+    done[cur.id] = {score:Math.max(0,caseScore), max:max};
+    Sims.clear($("#choices")); $("#cont").style.display="none";
+    $("#scene").innerHTML = "";
+    $("#scene").appendChild(h("div",null, h("div",{class:"label"},"Diagnosis"), h("div",{class:"dx"},cur.dx),
+      h("p",null,"Case score: ",h("b",null,Math.max(0,caseScore)+" / "+max))));
+    Sims.clear($("#fb")).appendChild(h("button",{class:"btn primary",onclick:lobby},"Back to the PACU board"));
+  });
+  $("#back").addEventListener("click", lobby);
+  $("#resetAll").addEventListener("click", function(){ done={}; total=0; lobby(); });
+
+  var modal = new Sims.Modal();
+  $("#cmpBtn").addEventListener("click", function(){
+    modal.open(h("div",{id:"cmp"}, h("h2",null,"Agitated or not waking up? Sort it out"),
+      h("table",{class:"t",html:
+        "<tr><th></th><th>Emergence delirium</th><th>Delayed awakening</th><th>Mimics to rule out</th></tr>"+
+        "<tr><td>Looks like</td><td>Agitation, thrashing, no eye contact, not consolable; disturbed arousal, attention, perception</td><td>\"Should be awake by now\"; responds only to strong stimulus or not at all</td><td>Hypoxemia, residual NMB (uncoordinated, weak), hypercarbia, hypoglycemia, serotonin syndrome, full bladder, pain</td></tr>"+
+        "<tr><td>Who</td><td>Healthy children (up to 50–80%) and younger adults (4–31%); combat veterans, psychiatric disorders, psychotropics, substance use</td><td>Extremes of age, hypothermia, chronic sedatives, alcohol/drugs, diabetics, cognitive disorders</td><td>Anyone — that's why you check</td></tr>"+
+        "<tr><td>Usual causes</td><td>Sevoflurane (children), benzodiazepines (adults), pain, ETT, anxiety, visceral distension, hypo/hyperthermia</td><td>Prolonged drug action (most common), CO₂ narcosis, metabolic (glucose, Na, Ca, Mg), neurologic injury</td><td>—</td></tr>"+
+        "<tr><td>First step</td><td colspan=3><b>Always: airway, ventilation, oxygenation.</b> Then look for the reversible cause before sedating or reversing.</td></tr>"+
+        "<tr><td>Tools</td><td>PAED (children), CAM-ICU and RASS (adults)</td><td>Capnography/ABG, TOF, glucose, temperature, electrolytes; CT if a diagnosis of exclusion</td><td>Quantitative TOF, fingerstick glucose</td></tr>"+
+        "<tr><td>Drugs</td><td>Fig. 55.2: fentanyl 0.5–1 mcg/kg → dexmedetomidine 0.2–0.5 mcg/kg → propofol 0.1–0.5 mg/kg; no IV: ketamine 2–3 mg/kg IN or haloperidol 1–2 mg IM (older children/adolescents)</td><td>Naloxone 40 mcg q2min (to 200 mcg); flumazenil 0.1–0.2 mg q1min (to 1 mg); physostigmine 0.03–0.04 mg/kg for central anticholinergic syndrome; sugammadex or neostigmine for NMB</td><td>—</td></tr>"}),
+      h("p",{class:"cite"},"Nagelhout Ch. 55, pp. 1281–1283")));
+  });
+  lobby();
+})();
+</script>
+</body>
+</html>

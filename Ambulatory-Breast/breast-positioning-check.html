@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Breast Surgery Positioning Check</title>
+<link rel="stylesheet" href="assets/sims.css">
+<style>
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:1rem;align-items:start}
+  @media (max-width:980px){.stage{grid-template-columns:1fr}}
+  .svgwrap{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:.5rem;position:relative}
+  svg.scene{width:100%;height:auto;display:block;cursor:crosshair;user-select:none}
+  .found-list{list-style:none;padding:0;margin:0}
+  .found-list li{border:1px solid var(--line-soft);border-radius:10px;padding:.55rem .7rem;margin:.45rem 0;font-size:.86rem;background:#fff}
+  .found-list li b.n{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--red);color:#fff;align-items:center;justify-content:center;font-size:.75rem;margin-right:.35rem}
+  .found-list li.decoy b.n{background:var(--green)}
+  .found-list li.missed b.n{background:var(--amber)}
+  .found-list .fix{margin-top:.3rem;color:var(--green);font-weight:600}
+  .hud{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.7rem}
+  .counter{font-family:var(--mono);font-weight:700;color:var(--plum);font-size:1.05rem}
+  .lbl{font:600 13px var(--font);fill:#5E5869}
+  .lbl-s{font:500 11px var(--font);fill:#8C8696}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">NURS 754 · Ambulatory &amp; Breast Surgery</span><h1>Breast Surgery Positioning Check</h1></div>
+  <div class="spacer"></div>
+  <span class="scorechip" id="chip"></span>
+  <a class="home" href="index.html">All simulators</a>
+</header>
+
+<main class="wrap">
+  <p class="intro">The patient is positioned and draped — before the surgeon cuts, do your positioning check. <b>Click every hazard you see on the diagram.</b> Some things that look unusual are actually good practice, and clicking them counts as a false alarm. When you think you've found them all, press <b>I'm done</b>.</p>
+
+  <div class="hud">
+    <div class="seg" id="scenes"></div>
+    <span class="counter" id="counter"></span>
+    <button class="btn sm" id="done">I'm done — show me what I missed</button>
+    <button class="btn sm ghost" id="reset">Reset scene</button>
+  </div>
+
+  <div class="stage">
+    <div>
+      <div class="svgwrap"><svg class="scene" id="svg" viewBox="0 0 820 580" role="img"></svg></div>
+      <div class="card" style="margin-top:1rem" id="caseCard"></div>
+    </div>
+    <div class="card">
+      <h2>Your findings</h2>
+      <ul class="found-list" id="found"><li class="muted" style="border:0;padding:0">Nothing marked yet. Click the diagram.</li></ul>
+    </div>
+  </div>
+
+  <details class="refs">
+    <summary>References</summary>
+    <ol>
+      <li>Jaffe RA, Schmiesing CA, Golianu B. <i>Anesthesiologist's Manual of Surgical Procedures</i>. 6th ed. Wolters Kluwer; 2019. Breast Surgery: supine with ipsilateral arm abducted; IV in the arm opposite the surgical site; BP cuff on the arm opposite the surgical site; position and pad pressure points; protect eyes; pressure dressings applied with the patient anesthetized and "sitting up" — coordinate emergence timing.</li>
+      <li>American Society of Anesthesiologists Task Force on Prevention of Perioperative Peripheral Neuropathies. Practice advisory for the prevention of perioperative peripheral neuropathies 2018. <i>Anesthesiology</i>. 2018;128(1):11-26. Limit arm abduction to 90° in the supine position; keep the forearm supinated or neutral; pad armboards; avoid pressure on the ulnar groove and on the fibular head; avoid prolonged pressure on the radial nerve in the spiral groove.</li>
+
+      <li>Beach-chair blood pressure: each 1.25 cm (≈0.5 in) of height between the cuff and the external auditory meatus changes pressure by ≈1 mm Hg (≈0.77 mm Hg/cm). A cuff on the calf can read 25–40 mm Hg higher than the pressure at the brain.</li>
+    </ol>
+  </details>
+  <p class="footer">Lincoln Memorial University — Nurse Anesthesia Program · Teaching aid only.</p>
+</main>
+
+<script src="assets/sims.js"></script>
+<script>
+(function(){
+  var h = Sims.h, $ = Sims.$;
+  var NS = "http://www.w3.org/2000/svg";
+  var JAFFE = "Jaffe et al., 6th ed., Breast Surgery";
+  var ASA = "ASA Practice Advisory, Perioperative Peripheral Neuropathies, 2018";
+  var SKIN="#F1D3BC", SKIN_D="#D9B396", TABLE="#CFD6DC", PAD="#9FD3C7", BLUE="#7FA7D6", LINE="#5E5869";
+
+  var ARM = {px:470, py:178, deg:-28};
+  function armPt(dx,dy){ var t=ARM.deg*Math.PI/180; return [Math.round(ARM.px+dx*Math.cos(t)-dy*Math.sin(t)), Math.round(ARM.py+dx*Math.sin(t)+dy*Math.cos(t))]; }
+  function el(t,a,txt){ var e=document.createElementNS(NS,t); for(var k in a) e.setAttribute(k,a[k]); if(txt!=null) e.textContent=txt; return e; }
+
+  // ---------- Scene A: supine, left mastectomy + expander ----------
+  function drawA(g){
+    // floor label
+    g.appendChild(el("text",{x:20,y:28,class:"lbl"},"Top-down view · patient supine, head at top"));
+    // OR table
+    g.appendChild(el("rect",{x:310,y:50,width:200,height:510,rx:16,fill:TABLE,stroke:"#AEB8C1","stroke-width":2}));
+    g.appendChild(el("line",{x1:310,y1:340,x2:510,y2:340,stroke:"#AEB8C1","stroke-width":2,"stroke-dasharray":"6 5"}));
+    // left armboard (patient's LEFT = viewer's right), angled toward the head (>90° abduction)
+    var ab = el("g",{transform:"rotate("+ARM.deg+" "+ARM.px+" "+ARM.py+")"});
+    var X0 = ARM.px, Y0 = ARM.py;
+    ab.appendChild(el("rect",{x:X0+10,y:Y0-26,width:240,height:52,rx:10,fill:TABLE,stroke:"#AEB8C1","stroke-width":2}));
+    // upper arm, forearm (pronated: back of hand up), hand
+    ab.appendChild(el("rect",{x:X0-8,y:Y0-18,width:112,height:36,rx:18,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    ab.appendChild(el("rect",{x:X0+98,y:Y0-16,width:110,height:32,rx:16,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    ab.appendChild(el("ellipse",{cx:X0+222,cy:Y0,rx:22,ry:15,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    [0,1,2,3].forEach(function(i){ ab.appendChild(el("circle",{cx:X0+234,cy:Y0-9+i*6,r:2,fill:SKIN_D})); });
+    // BP cuff on left upper arm
+    ab.appendChild(el("rect",{x:X0+30,y:Y0-22,width:48,height:44,rx:6,fill:"#3C5A8A",opacity:.9}));
+    // IV in left forearm
+    ab.appendChild(el("rect",{x:X0+170,y:Y0-5,width:16,height:10,rx:2,fill:"#fff",stroke:LINE}));
+    // elbow over the board edge (ulnar groove on hard edge)
+    ab.appendChild(el("circle",{cx:X0+101,cy:Y0+22,r:7,fill:"#E9A28B",opacity:.95}));
+    g.appendChild(ab);
+    var c1=armPt(54,-22), c2=armPt(186,0);
+    g.appendChild(el("path",{d:"M"+c1[0]+" "+c1[1]+" C "+(c1[0]-10)+" "+(c1[1]-40)+", 560 40, 520 30",stroke:"#3C5A8A","stroke-width":3,fill:"none"}));
+    g.appendChild(el("path",{d:"M"+c2[0]+" "+c2[1]+" C "+(c2[0]+30)+" "+(c2[1]-30)+", 780 40, 800 30",stroke:"#7A8C99","stroke-width":2,fill:"none"}));
+    // right arm tucked at side (viewer's left), padded
+    g.appendChild(el("rect",{x:318,y:150,width:30,height:180,rx:15,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    g.appendChild(el("rect",{x:313,y:145,width:40,height:195,rx:18,fill:"none",stroke:PAD,"stroke-width":5,opacity:.8}));
+    // pulse ox on right index finger
+    g.appendChild(el("rect",{x:322,y:328,width:22,height:16,rx:4,fill:"#E14B4B"}));
+    g.appendChild(el("path",{d:"M333 344 C 333 400, 250 420, 230 470",stroke:"#7A8C99","stroke-width":2,fill:"none"}));
+    // torso
+    g.appendChild(el("rect",{x:352,y:140,width:116,height:205,rx:40,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    // surgical site left chest
+    g.appendChild(el("ellipse",{cx:438,cy:205,rx:28,ry:34,fill:"none",stroke:"#B8457A","stroke-width":2.5,"stroke-dasharray":"5 4"}));
+    g.appendChild(el("text",{x:405,y:262,class:"lbl-s"},"L mastectomy"));
+    // neck + head turned sharply to patient's right (viewer's left)
+    g.appendChild(el("rect",{x:392,y:118,width:36,height:30,rx:10,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    g.appendChild(el("ellipse",{cx:396,cy:92,rx:36,ry:30,fill:SKIN,stroke:SKIN_D,"stroke-width":2,transform:"rotate(-35 396 92)"}));
+    g.appendChild(el("path",{d:"M366 76 l-18 -6 l12 16 z",fill:SKIN_D}));  // nose pointing to patient's right
+    // eyes: open, untaped
+    g.appendChild(el("ellipse",{cx:380,cy:80,rx:6,ry:3.5,fill:"#fff",stroke:LINE}));
+    g.appendChild(el("circle",{cx:380,cy:80,r:1.8,fill:LINE}));
+    g.appendChild(el("ellipse",{cx:392,cy:70,rx:6,ry:3.5,fill:"#fff",stroke:LINE}));
+    g.appendChild(el("circle",{cx:392,cy:70,r:1.8,fill:LINE}));
+    // ETT
+    g.appendChild(el("path",{d:"M372 98 C 340 90, 300 70, 260 60",stroke:"#9AA6B2","stroke-width":6,fill:"none","stroke-linecap":"round"}));
+    g.appendChild(el("text",{x:200,y:52,class:"lbl-s"},"ETT / circuit"));
+    // legs
+    g.appendChild(el("rect",{x:356,y:340,width:50,height:190,rx:22,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    g.appendChild(el("rect",{x:414,y:340,width:50,height:190,rx:22,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    // pillow under knees (good)
+    g.appendChild(el("rect",{x:350,y:400,width:120,height:34,rx:12,fill:PAD,opacity:.55}));
+    g.appendChild(el("text",{x:476,y:422,class:"lbl-s"},"pillow under knees"));
+    // forced-air blanket over lower body (good)
+    g.appendChild(el("rect",{x:340,y:445,width:140,height:60,rx:10,fill:BLUE,opacity:.35}));
+    g.appendChild(el("text",{x:486,y:478,class:"lbl-s"},"forced-air blanket"));
+    // heels on bare table (no padding)
+    g.appendChild(el("ellipse",{cx:381,cy:533,rx:16,ry:10,fill:"#E9A28B"}));
+    g.appendChild(el("ellipse",{cx:439,cy:533,rx:16,ry:10,fill:"#E9A28B"}));
+    // SCDs (good)
+    g.appendChild(el("rect",{x:358,y:505,width:46,height:18,rx:6,fill:"#fff",stroke:"#9FB0C4","stroke-width":2}));
+    g.appendChild(el("rect",{x:416,y:505,width:46,height:18,rx:6,fill:"#fff",stroke:"#9FB0C4","stroke-width":2}));
+    // NO safety strap across thighs (nothing drawn)
+    g.appendChild(el("text",{x:540,y:530,class:"lbl-s"},"Table will be flexed to"));
+    g.appendChild(el("text",{x:540,y:545,class:"lbl-s"},"\"sitting up\" at the end"));
+  }
+  var A = {
+    id:"A", name:"Supine: L mastectomy + expander",
+    blurb:"<b>52-year-old woman, BMI 38</b> — left mastectomy, sentinel node biopsy, and tissue-expander reconstruction. GA with ETT, about 3 hours. The surgeon plans to sit her up at the end to check symmetry and apply a pressure dressing.",
+    draw:drawA,
+    hz:[
+      {at:[125,-12],r:78,t:"Left arm abducted beyond 90°",w:"The armboard is angled toward the head, stretching the brachial plexus over the humeral head. In the supine position limit abduction to 90°.",fix:"Bring the armboard to ≤90° and level with the table.",ref:ASA+"; "+JAFFE},
+      {at:[200,0],r:30,t:"Forearm pronated",w:"With the palm down, the ulnar nerve sits in the cubital tunnel against the board. Keep the forearm supinated or neutral.",fix:"Turn the palm up (supinated) or thumb-up (neutral).",ref:ASA},
+      {at:[101,22],r:20,t:"Elbow hanging over the board edge, unpadded",w:"Pressure on the ulnar groove at the edge of the armboard is a classic cause of ulnar neuropathy.",fix:"Slide the arm fully onto a padded board and add padding at the elbow.",ref:ASA},
+      {at:[54,0],r:28,t:"BP cuff on the operative-side arm",w:"The cuff is on the left arm — the side of the mastectomy and axillary sampling. Cycling it interferes with the surgical field and is avoided on the side of axillary surgery.",fix:"Place the BP cuff on the arm opposite the surgical site.",ref:JAFFE},
+      {at:[178,0],r:18,t:"IV in the operative-side arm",w:"The IV is in the left forearm, which is in the surgical field and on the side of axillary node surgery.",fix:"Start the IV in the arm opposite the surgical site.",ref:JAFFE},
+      {x:390,y:85,r:40,t:"Head rotated sharply away from the abducted arm",w:"Turning the head to the opposite side while the arm is abducted adds stretch to the brachial plexus (and strains the cervical spine).",fix:"Keep the head neutral on a gel donut; turn it only slightly if needed for access.",ref:ASA},
+      {x:386,y:75,r:16,t:"Eyes untaped",w:"Open lids under GA risk corneal abrasion — the most common ocular injury under anesthesia.",fix:"Tape the eyelids closed after induction; protect from drapes and surgeons' arms.",ref:JAFFE},
+      {x:410,y:533,r:40,t:"Heels on the bare table",w:"Unpadded heels over 3 hours are a pressure-injury risk, especially with obesity.",fix:"Float or pad the heels.",ref:JAFFE+" (pad pressure points)"},
+      {x:410,y:375,r:46,t:"No safety strap",w:"There's no strap across the thighs. When the table is flexed to sit her up at the end — or tilted during the case — she can slide.",fix:"Secure a safety strap across the thighs (above the knees) before draping.",ref:JAFFE}
+    ],
+    decoys:[
+      {x:333,y:336,r:16,t:"Pulse oximeter on the right hand",w:"Good: on the nonoperative side, away from the BP cuff."},
+      {x:410,y:417,r:20,t:"Pillow under the knees",w:"Good: slight knee flexion reduces low-back strain in the supine position."},
+      {x:410,y:475,r:22,t:"Forced-air blanket on the lower body",w:"Good: active warming for a 3-hour case with a large exposed chest."},
+      {x:333,y:240,r:22,t:"Right arm tucked and padded",w:"Good: tucked at the side, padded, with the hand neutral."},
+      {x:438,y:205,r:26,t:"Surgical site marking",w:"That's the left mastectomy site, marked and confirmed during the time-out."}
+    ]
+  };
+
+  // ---------- Scene B: sitting up (beach chair) ----------
+  function drawB(g){
+    g.appendChild(el("text",{x:20,y:28,class:"lbl"},"Side view · table flexed to \"sitting up\" under GA for symmetry check and dressing"));
+    // table: back section raised, seat, leg section
+    g.appendChild(el("path",{d:"M300 420 L 210 175",stroke:"#AEB8C1","stroke-width":22,"stroke-linecap":"round"}));
+    g.appendChild(el("path",{d:"M300 420 L 520 420",stroke:"#AEB8C1","stroke-width":22,"stroke-linecap":"round"}));
+    g.appendChild(el("path",{d:"M520 420 L 700 440",stroke:"#AEB8C1","stroke-width":22,"stroke-linecap":"round"}));
+    g.appendChild(el("rect",{x:395,y:432,width:30,height:110,fill:"#AEB8C1"}));
+    g.appendChild(el("rect",{x:330,y:540,width:160,height:14,rx:6,fill:"#AEB8C1"}));
+    // headrest (good, present) but head is off it
+    g.appendChild(el("rect",{x:178,y:120,width:44,height:60,rx:12,fill:PAD,opacity:.7,transform:"rotate(-20 200 150)"}));
+    // patient: hips slid down past the hinge
+    g.appendChild(el("ellipse",{cx:360,cy:390,rx:48,ry:30,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));   // buttock
+    g.appendChild(el("path",{d:"M352 375 L 262 210",stroke:SKIN,"stroke-width":64,"stroke-linecap":"round"}));     // torso
+    g.appendChild(el("path",{d:"M352 375 L 262 210",stroke:SKIN_D,"stroke-width":2,fill:"none",opacity:.0}));
+    // breasts / dressing
+    g.appendChild(el("path",{d:"M300 250 q 34 10 30 44",stroke:"#fff","stroke-width":12,fill:"none","stroke-linecap":"round"}));
+    // head flexed forward, chin on chest, off headrest
+    var hg = el("g",{transform:"translate(14 24) rotate(28 285 158)"});
+    hg.appendChild(el("rect",{x:246,y:170,width:26,height:34,rx:10,fill:SKIN,transform:"rotate(30 259 187)"}));
+    hg.appendChild(el("circle",{cx:285,cy:158,r:33,fill:SKIN,stroke:SKIN_D,"stroke-width":2}));
+    hg.appendChild(el("path",{d:"M314 170 l14 8 l-16 4 z",fill:SKIN_D}));
+    hg.appendChild(el("rect",{x:296,y:150,width:14,height:4,fill:"#fff",stroke:LINE,"stroke-width":.8})); // taped eye (good)
+    g.appendChild(hg);
+    // ETT + circuit pulled taut down toward the floor
+    g.appendChild(el("path",{d:"M330 214 L 345 222 L 430 235 L 600 120",stroke:"#9AA6B2","stroke-width":7,fill:"none","stroke-linecap":"round","stroke-linejoin":"round"}));
+    g.appendChild(el("rect",{x:600,y:70,width:90,height:110,rx:8,fill:"#E6EAEE",stroke:"#AEB8C1","stroke-width":2}));
+    g.appendChild(el("text",{x:612,y:130,class:"lbl-s"},"anesthesia"));
+    g.appendChild(el("text",{x:612,y:144,class:"lbl-s"},"machine"));
+    // arm dangling off the side, unsupported
+    g.appendChild(el("path",{d:"M272 240 L 292 335 L 300 450",stroke:SKIN_D,"stroke-width":27,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"}));
+    g.appendChild(el("path",{d:"M272 240 L 292 335 L 300 450",stroke:"#E8C4A8","stroke-width":23,"stroke-linecap":"round","stroke-linejoin":"round",fill:"none"}));
+    g.appendChild(el("ellipse",{cx:301,cy:462,rx:11,ry:15,fill:"#E8C4A8",stroke:SKIN_D,"stroke-width":2}));
+    g.appendChild(el("text",{x:318,y:490,class:"lbl-s"},"arm off armboard"));
+    // thigh + lower leg
+    g.appendChild(el("path",{d:"M380 395 L 520 405",stroke:SKIN,"stroke-width":44,"stroke-linecap":"round"}));
+    g.appendChild(el("path",{d:"M520 405 L 690 425",stroke:SKIN,"stroke-width":30,"stroke-linecap":"round"}));
+    // NIBP cuff on the calf
+    g.appendChild(el("rect",{x:575,y:398,width:48,height:42,rx:6,fill:"#3C5A8A",transform:"rotate(7 599 419)"}));
+    g.appendChild(el("text",{x:560,y:470,class:"lbl-s"},"NIBP cuff (calf)"));
+    // SCD on the other calf implied; pulse-ox ear probe (good)
+    hg.appendChild(el("rect",{x:266,y:150,width:10,height:14,rx:3,fill:"#E14B4B"}));
+    // pressure point under heel padded (good)
+    g.appendChild(el("rect",{x:680,y:432,width:40,height:16,rx:6,fill:PAD}));
+    // no safety strap across thighs
+    g.appendChild(el("text",{x:20,y:560,class:"lbl-s"},"Back section raised to ~70°. Hydrostatic gap from calf to brain ≈ 50 cm."));
+  }
+  var B = {
+    id:"B", name:"Sitting up: augmentation / reduction",
+    blurb:"<b>34-year-old woman</b> — bilateral breast augmentation under GA with an LMA swapped for an ETT. The surgeon asks to sit her up to about 70° to compare implant position, then apply the dressing. You've raised the back of the table.",
+    draw:drawB,
+    hz:[
+      {x:300,y:184,r:40,t:"Head flexed forward off the headrest",w:"The head has fallen forward, chin to chest. That risks kinking or dislodging the airway, venous obstruction, and cervical cord or plexus stretch.",fix:"Support the head in neutral on the headrest (secure it) before raising the back.",ref:JAFFE+" (sitting up at the end of the procedure)"},
+      {x:470,y:200,r:50,t:"Circuit pulling on the ETT",w:"The breathing circuit is stretched taut from the tube to the machine; any movement can dislodge or kink the ETT.",fix:"Give the circuit slack and support it so it doesn't hang from the tube; recheck tube position after the position change.",ref:JAFFE},
+      {x:350,y:395,r:44,t:"Hips slid below the table hinge",w:"The buttocks are past the break, so the back is flexed against the raised section instead of the hips; she's slumped and sliding.",fix:"Align the hips with the table's flexion point before raising the back; consider slight Trendelenburg of the whole table ('chair' with legs raised).",ref:JAFFE},
+      {x:296,y:420,r:40,t:"Arm dangling, unsupported",w:"The arm has slipped off its board and hangs over the edge — traction on the brachial plexus and pressure on the radial nerve against the table edge.",fix:"Secure both arms on padded supports at ≤90° abduction (or on the lap on pillows) before sitting up.",ref:ASA},
+      {x:600,y:420,r:36,t:"BP measured at the calf",w:"In the sitting position the brain is far above the calf. With a ~50 cm hydrostatic gap, pressure at the brain is roughly 35–40 mm Hg lower than the calf reading. Hypotension in beach-chair positioning has been linked to cerebral ischemia.",fix:"Measure BP on the arm and correct to the level of the brain (external auditory meatus); treat to that number.",ref:"Hydrostatic correction ≈ 0.77 mm Hg/cm"},
+      {x:450,y:390,r:40,t:"No safety strap",w:"There's no strap across the thighs. A sedated patient sitting at 70° can slide off the table.",fix:"Apply a safety strap across the thighs before raising the back.",ref:JAFFE}
+    ],
+    decoys:[
+      {x:318,y:186,r:13,t:"Eyes taped",w:"Good: eyelids are taped."},
+      {x:292,y:168,r:12,t:"Ear-probe pulse oximeter",w:"Good: an ear probe is fine (and reflects central perfusion)."},
+      {x:700,y:440,r:22,t:"Heel pad",w:"Good: heels are padded."},
+      {x:200,y:150,r:28,t:"Headrest",w:"The headrest itself is correct — the problem is that the head isn't on it."}
+    ]
+  };
+
+  A.hz.forEach(function(z){ if(z.at){ var q=armPt(z.at[0],z.at[1]); z.x=q[0]; z.y=q[1]; } });
+  var SCENES = [A,B], cur, found, falseHits, revealed;
+  function start(s){
+    cur = s; found = {}; falseHits = []; revealed = false;
+    Sims.$all("#scenes button").forEach(function(b){ b.classList.toggle("on", b.dataset.id===s.id); });
+    $("#caseCard").innerHTML = '<div class="label">The case</div><div style="margin-top:.3rem">'+s.blurb+'</div>';
+    render();
+  }
+  function render(){
+    var svg = $("#svg"); svg.innerHTML = "";
+    var g = el("g"); cur.draw(g); svg.appendChild(g);
+    var marks = el("g");
+    var n = 1;
+    cur.hz.forEach(function(z,i){
+      if (found[i] || revealed){
+        var col = found[i] ? "#C0392B" : "#B5680A";
+        marks.appendChild(el("circle",{cx:z.x,cy:z.y,r:z.r,fill:col,"fill-opacity":.08,stroke:col,"stroke-width":2.5,"stroke-dasharray":found[i]?"":"5 4"}));
+        var cx = z.x + z.r*0.72, cy = z.y - z.r*0.72;
+        marks.appendChild(el("circle",{cx:cx,cy:cy,r:12,fill:col}));
+        marks.appendChild(el("text",{x:cx,y:cy+4,"text-anchor":"middle",fill:"#fff",style:"font:700 12px var(--font)"}, String(i+1)));
+      }
+    });
+    falseHits.forEach(function(f){
+      marks.appendChild(el("circle",{cx:f.x,cy:f.y,r:9,fill:f.decoy?"#3F8F5D":"#8C8696","fill-opacity":.85}));
+      marks.appendChild(el("text",{x:f.x,y:f.y+4,"text-anchor":"middle",fill:"#fff",style:"font:700 11px var(--font)"}, f.decoy?"✓":"·"));
+    });
+    svg.appendChild(marks);
+    list();
+  }
+  function list(){
+    var ul = Sims.clear($("#found")), items = 0;
+    cur.hz.forEach(function(z,i){
+      if (!found[i] && !revealed) return; items++;
+      ul.appendChild(h("li",{class:found[i]?"":"missed"},
+        h("div",null,h("b",{class:"n"},i+1),h("b",null,z.t), found[i]?null:h("span",{class:"pill warn",style:"margin-left:.3rem"},"missed")),
+        h("div",{class:"small",style:"margin-top:.25rem"},z.w),
+        h("div",{class:"fix small"},"Fix: "+z.fix),
+        h("span",{class:"cite"},z.ref)));
+    });
+    falseHits.forEach(function(f){
+      if (!f.decoy) return; items++;
+      ul.appendChild(h("li",{class:"decoy"}, h("div",null,h("b",{class:"n"},"✓"),h("b",null,f.decoy.t),h("span",{class:"pill ok",style:"margin-left:.3rem"},"not a hazard")), h("div",{class:"small",style:"margin-top:.25rem"},f.decoy.w)));
+    });
+    if (!items) ul.appendChild(h("li",{class:"muted",style:"border:0;padding:0"},"Nothing marked yet. Click the diagram."));
+    var nf = Object.keys(found).length, fa = falseHits.filter(function(f){return f.decoy;}).length;
+    $("#counter").textContent = nf+" / "+cur.hz.length+" hazards found";
+    $("#chip").textContent = "False alarms: "+fa+(falseHits.length-fa ? " · misses: "+(falseHits.length-fa) : "");
+  }
+  $("#svg").addEventListener("click", function(e){
+    if (revealed) return;
+    var svg = $("#svg"), pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    var p = pt.matrixTransform(svg.getScreenCTM().inverse());
+    // nearest hazard containing the point
+    var best=-1, bd=1e9;
+    cur.hz.forEach(function(z,i){ var d=Math.hypot(p.x-z.x,p.y-z.y); if(d<=z.r && d<bd && !found[i]){bd=d;best=i;} });
+    if (best>=0){ found[best]=true; render(); return; }
+    if (cur.hz.some(function(z,i){ return found[i] && Math.hypot(p.x-z.x,p.y-z.y)<=z.r; })) return;
+    var dec = null;
+    cur.decoys.forEach(function(d){ if(Math.hypot(p.x-d.x,p.y-d.y)<=d.r) dec=d; });
+    if (dec && falseHits.some(function(f){return f.decoy===dec;})) return;
+    falseHits.push({x:p.x,y:p.y,decoy:dec});
+    render();
+  });
+  $("#done").addEventListener("click", function(){
+    revealed = true; render();
+    var nf = Object.keys(found).length, fa = falseHits.filter(function(f){return f.decoy;}).length;
+    var card = $("#caseCard");
+    var old = card.querySelector(".result"); if (old) old.remove();
+    card.appendChild(h("div",{class:"result",style:"margin-top:.8rem"}, Sims.callout(nf===cur.hz.length?"ok":"warn",
+      "You found "+nf+" of "+cur.hz.length+" hazards"+(fa?" with "+fa+" false alarm"+(fa>1?"s":""):"")+".",
+      "Missed hazards are outlined in amber and listed on the right with the fix. Discuss: which of these would the circulating nurse catch, and which only the anesthesia provider would?")));
+  });
+  $("#reset").addEventListener("click", function(){ start(cur); });
+  SCENES.forEach(function(s){ $("#scenes").appendChild(h("button",{"data-id":s.id,onclick:function(){start(s);}}, s.name)); });
+  start(A);
+})();
+</script>
+</body>
+</html>
